@@ -25,6 +25,7 @@
   },
   "homepage": "https://github.com/Commcaretech/DailyGLOWKPI#readme",
   "dependencies": {
+    "@neondatabase/serverless": "^1.0.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "lucide-react": "^1.90.0",
