@@ -1,0 +1,13 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.env*
+*.json.backup
+*.glowbackup
+*.xlsx
+*.csv
+!sample-data/synthetic*.xlsx
+!sample-data/synthetic*.csv
+local-data/
+

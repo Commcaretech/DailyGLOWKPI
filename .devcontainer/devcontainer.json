@@ -1,0 +1,11 @@
+{
+  "name": "GLOW Operations",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-bookworm",
+  "postCreateCommand": "npm ci && npx playwright install --with-deps chromium",
+  "forwardPorts": [5173, 4173],
+  "portsAttributes": {
+    "5173": { "label": "GLOW development", "onAutoForward": "notify", "visibility": "private" },
+    "4173": { "label": "GLOW production preview", "visibility": "private" }
+  }
+}
+
