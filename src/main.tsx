@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Activity, CalendarDays, CalendarRange, ChartNoAxesCombined, ChevronDown, ChevronsLeft, CircleCheck, ClipboardCheck, Coffee, Database, FileUp, LayoutDashboard, Menu, Moon, NotebookText, Settings2, ShieldCheck, Sun, UsersRound, X, type LucideIcon } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -16,6 +16,7 @@ import SettingsPage from './pages/SettingsPage'
 import { demo, production, type GlowDB } from './lib/db'
 import { day, defaults, type Settings } from './lib/model'
 import { effective } from './lib/kpi'
+import { downloadShared, fetchLatest, localIsEmpty } from './lib/sync'
 import { makeReporter } from './lib/reporting'
 import { periodRange, periods, todaySG, type Period, type Range } from './lib/dates'
 import './styles.css'
@@ -67,6 +68,19 @@ function App() {
   const db = isDemo ? demo : production
   const workspace = useLiveQuery(async () => ({ db, data: await loadData(db) }), [db])
   const data = workspace?.db === db ? workspace.data : undefined
+  const autoSync = useRef(false)
+  useEffect(() => {
+    if (!data || isDemo || autoSync.current) return
+    autoSync.current = true
+    void (async () => {
+      try {
+        if (await localIsEmpty(db)) {
+          const server = await fetchLatest()
+          if (!server.empty && server.payload) await downloadShared(db, server)
+        }
+      } catch { /* Stay local when the shared workspace is unreachable. */ }
+    })()
+  }, [data, db, isDemo])
   useEffect(() => {
     const change = () => { setRoute(locationState()); setMobile(false); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', change)
