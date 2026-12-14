@@ -1,6 +1,8 @@
 # Staff user guide
 
-**Monthly Summary** opens first. Pick a month to see attendance on the left and weekly donations on the right. Select an imported date to open its Daily Report, or choose **Record donation** to enter a collection. **More** contains the detailed summary, exports and other tools.
+**Monthly Summary** opens first. Pick a month to view the totals, daily attendance and weekly collections. Select an imported date to open its Daily Report, or choose **Record donation** to enter a collection. **More** contains the detailed summary, exports and other tools.
+
+Use **Customize** to show all calendar dates, add an individual reporting date, choose reporting columns or create a text column for entries such as event notes. Save the layout, then select a custom cell to enter text. The workspace stores the layout and custom entries with its backup. Extra dates and text columns leave attendance and donation totals unchanged.
 
 ## Import and verify attendance
 
@@ -12,7 +14,7 @@
 
 ## Report to management
 
-Open **Daily Report**, choose the activity date, reporting month and cutoff, and check programme and collection figures. Save prepared-by and management observations if needed. Keep identifying details out of free-text notes. Use **Print / Save as PDF** for landscape (full report) or portrait (daily snapshot), or download PNG, Excel or standalone HTML. Browser print settings control headers, footers and page numbering. **Monthly Summary** can export the visible date range and can open detailed local attendance by date.
+Open **Daily Report**, choose the activity date, reporting month and cutoff, and check programme and collection figures. Save prepared-by and management observations if needed. Keep identifying details out of free-text notes. Use **Print / Save as PDF** for landscape (full report) or portrait (daily snapshot), or download PNG, Excel or standalone HTML. Browser print settings control headers, footers and page numbering. Choose **More → Detailed Summary & Export** for date-range Excel exports and local attendance details.
 
 ## Donations, quality and backup
 

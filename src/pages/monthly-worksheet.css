@@ -1,28 +1,62 @@
-.worksheet-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.worksheet-toolbar label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.worksheet-toolbar input { width: auto; font-weight: 400; }
-.worksheet-scroll { overflow: auto; border: 1px solid var(--border); background: #fff; }
-.worksheet { display: grid; grid-template-columns: minmax(760px, 1.93fr) minmax(391px, 1fr); gap: clamp(26px, 4.6vw, 80px); align-items: start; min-width: 1235px; color: #000; font: 11px Calibri, Arial, sans-serif; background: repeating-linear-gradient(#fff 0 15px, #e6e6e6 15px 16px); }
-.worksheet table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.worksheet th,.worksheet td { height: 16px; padding: 0 3px; border: 1px solid #161616; text-align: center; white-space: nowrap; }
-.worksheet td { background: #fff; }
-.worksheet-kpis thead th,.worksheet-total th,.worksheet-total td { background: #c4d89f; font-weight: 700; }
-.worksheet-kpis thead th:nth-child(-n+3),.worksheet-kpis .worksheet-date,.worksheet-total th { text-align: left; }
-.worksheet-kpis th.worksheet-month,.worksheet-kpis th.worksheet-week-number { vertical-align: top; background: #fff; padding-top: 1px; }
-.worksheet-kpis .worksheet-month { text-align: left; }
-.worksheet-date button { text-decoration: underline; text-decoration-color: transparent; }
-.worksheet-date button:hover,.worksheet-date button:focus-visible { text-decoration-color: currentColor; }
-.worksheet-kpis td.worksheet-closure { background: #e9bdbc; font-weight: 700; }
-.worksheet-total td:first-child,.worksheet-percentages td:first-child,.worksheet-percentages td:last-child { border: 0; background: transparent; }
-.worksheet-percentages td { border: 0; font-weight: 700; }
-.worksheet-donations h2,.worksheet-week th { background: #652420; color: #fff; font-weight: 700; }
-.worksheet-donations h2 { text-align: center; font: inherit; font-weight: 700; height: 16px; }
-.worksheet-donation-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(20px, 4vw, 80px); padding-top: 29px; }
-.worksheet-week { margin-bottom: 14px; }
-.worksheet-week-label { width: 27%; }
-.worksheet-donation-total { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.worksheet-donation-total b { border: 1px solid #161616; padding: 1px 4px; background: #fff; }
-.worksheet-donation-note { font-size: 10px; }
+.worksheet-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.worksheet-toolbar label { display: flex; align-items: center; gap: 7px; color: var(--green); }
+.worksheet-toolbar input { width: auto; min-width: 154px; }
+.worksheet-overview {
+  display: grid; gap: 20px; padding: clamp(16px, 2.2vw, 28px);
+  color: #f3faf5; background: #20483d; border: 1px solid #34584c; border-radius: 14px;
+}
+.worksheet-overview header h2 { font-size: clamp(1.55rem, 2.6vw, 2.3rem); }
+.worksheet-overview header p { margin-top: .35rem; color: #c9ddd0; }
+.worksheet-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.worksheet-cards > div { display: grid; gap: 6px; background: #2a5045; border: 1px solid #55776a; border-radius: 8px; padding: 11px 13px; }
+.worksheet-cards span { display: flex; align-items: center; gap: 7px; font-size: .85rem; color: #d8e8dc; }
+.worksheet-cards strong { font-size: clamp(1.4rem, 2.4vw, 2rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.worksheet-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.worksheet-panel-heading { padding: 17px 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 9px; }
+.worksheet-panel-heading p { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+.worksheet-scroll { overflow: auto; border-top: 1px solid var(--border); border-radius: 0 0 11px 11px; max-height: min(68vh, 660px); }
+.worksheet-kpis { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .84rem; font-variant-numeric: tabular-nums; }
+.worksheet-kpis th,.worksheet-kpis td { padding: 8px 11px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: middle; }
+.worksheet-kpis thead th { background: var(--surface-alt); color: var(--muted); position: sticky; top: 0; z-index: 2; line-height: 1.25; }
+.worksheet-kpis th:first-child { text-align: left; }
+.worksheet-kpis thead th:first-child,.worksheet-kpis .worksheet-date { position: sticky; left: 0; }
+.worksheet-kpis thead th:first-child { z-index: 3; }
+.worksheet-date { z-index: 1; min-width: 135px; background: var(--surface); font-weight: 650; }
+.worksheet-date button { color: var(--green); text-decoration: underline; text-underline-offset: 2px; }
+.worksheet-date small { display: block; font-weight: 500; color: var(--muted); font-size: .75rem; line-height: 1.22; overflow-wrap: anywhere; }
+.worksheet-week-heading { background: var(--sage); color: var(--text); }
+.worksheet-week-heading th { padding-block: 5px; font-size: .74rem; letter-spacing: .02em; }
+.worksheet-pending td { color: var(--muted); }
+.worksheet-exception th,.worksheet-exception td { background: var(--surface-alt); }
+.worksheet-rate { display: block; color: var(--muted); font-size: .72rem; }
+.worksheet-total { background: var(--sage); font-weight: 750; }
+.worksheet-overall { background: var(--surface-alt); font-weight: 700; }
+.worksheet-kpis tfoot { position: sticky; bottom: 0; z-index: 2; }
+.worksheet-kpis tfoot th { position: sticky; left: 0; background: inherit; }
+.worksheet-kpis tfoot tr:first-child > * { border-top: 1px solid var(--border); }
+.worksheet-kpis tfoot tr:last-child > * { border-bottom: 0; }
+.worksheet-kpis .worksheet-custom-value { min-width: 105px; max-width: 190px; text-align: left; }
+.worksheet-custom-value button { width: 100%; min-height: 24px; color: var(--text); text-align: left; overflow-wrap: anywhere; }
+.worksheet-custom-value button:hover { text-decoration: underline; }
+.worksheet-add-value { color: var(--muted); font-size: 1rem; }
+.worksheet-donation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr)); align-items: start; padding: 0 18px 18px; gap: 9px; }
+.worksheet-donation-week { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.worksheet-donation-week summary { padding: 8px 10px; display: flex; align-items: start; justify-content: space-between; gap: 5px; font-size: .83rem; }
+.worksheet-donation-week summary::marker,.worksheet-donation-week summary::-webkit-details-marker { display: none; }
+.worksheet-donation-week summary::after { content: ""; flex: none; width: 6px; height: 6px; margin: 4px 1px 0; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); }
+.worksheet-donation-week[open] summary::after { transform: rotate(225deg); margin-top: 7px; }
+.worksheet-donation-week summary > span { font-weight: 650; }
+.worksheet-donation-week summary strong { white-space: nowrap; }
+.worksheet-donation-week small { display: block; color: var(--muted); font-size: .71rem; font-weight: 400; }
+.worksheet-donation-week table { width: 100%; font-size: .76rem; }
+.worksheet-donation-week th,.worksheet-donation-week td { padding: 5px 8px; border-top: 1px solid var(--border); text-align: left; overflow-wrap: anywhere; }
+.worksheet-donation-week th:last-child,.worksheet-donation-week td:last-child { text-align: right; }
+.worksheet-customize { display: grid; gap: 8px; }
+.worksheet-customize fieldset { margin: 0; }
+.worksheet-customize .actions:has(> .field) { margin-top: 8px; }
+.worksheet-column-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.worksheet-option-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; border-top: 1px solid var(--border); margin-top: 5px; padding-top: 3px; }
+
 .app-more { position: relative; }
 .app-more summary { list-style: none; }
 .app-more summary::-webkit-details-marker { display: none; }
@@ -39,26 +73,28 @@
 .simple-nav { display: flex; flex-wrap: wrap; gap: 4px; }
 .simple-nav a { padding: 7px 9px; font-weight: 650; border-radius: 6px; }
 .simple-nav a:hover,.simple-nav a[aria-current] { background: var(--sage); }
-.page-monthly { padding: 14px 16px; max-width: none; }
-.page-monthly .page-heading { margin-bottom: 9px; }
-.page-monthly h1 { font-size: 1.4rem; }
-.page-monthly .page-content { gap: 9px; }
-@media (max-width: 1360px) {
-  .worksheet { gap: 26px; font-size: 10px; }
-  .worksheet-donation-grid { gap: 24px; }
-}
+.page-monthly.main-content { max-width: 1580px; }
+.page-monthly .page-heading { margin-bottom: 12px; }
+.page-monthly h1 { font-size: clamp(1.55rem, 3vw, 2.45rem); }
 @media (max-width: 600px) {
   .simple-topbar { flex-wrap: wrap; gap: 6px; }
   .simple-nav { order: 1; flex-basis: 100%; }
+  .simple-nav a { padding-inline: 6px; font-size: .87rem; }
   .page-monthly { padding-inline: 12px; }
+  .worksheet-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .worksheet-panel-heading { padding: 12px; }
+  .worksheet-donation-grid { padding: 0 12px 12px; }
 }
 @media print {
-  .worksheet-scroll { overflow: visible; border: 0; }
-  .worksheet { min-width: 0; grid-template-columns: minmax(0, 1.93fr) minmax(0, 1fr); gap: 22px; }
-  .worksheet-donation-grid { gap: 14px; }
-  .worksheet th,.worksheet td { white-space: normal; }
-  .worksheet thead { display: table-header-group; }
-  .worksheet tr,.worksheet-week { break-inside: avoid; }
-  .page-monthly { padding: 0; overflow: visible; }
+  .worksheet-scroll { overflow: visible; max-height: none; border-radius: 0; }
+  .worksheet-kpis th,.worksheet-kpis td { padding: 4px; }
+  .worksheet-kpis thead th,.worksheet-kpis .worksheet-date,.worksheet-kpis tfoot,.worksheet-kpis tfoot th { position: static; }
+  .worksheet-kpis .worksheet-date,.worksheet-kpis .worksheet-custom-value { min-width: 0; }
+  .worksheet-kpis thead { display: table-header-group; }
+  .worksheet-kpis tfoot { display: table-row-group; }
+  .worksheet-kpis tr,.worksheet-donation-week,.worksheet-overview { break-inside: avoid; }
+  .worksheet-donation-week summary::after { display: none; }
+  .worksheet-add-value { visibility: hidden; }
+  .page-monthly.main-content { padding: 0; overflow: visible; }
 }
 

@@ -71,7 +71,7 @@ export function collectionTotals(entries: Donation[], range: Range) {
   }
 }
 export type SummaryRow = { month: string; week: number | null; label: string; date?: string; status: string; kind: 'day' | 'week' | 'month' | 'cumulative'; kpi: KPIs | null }
-export function summaryRows(reporter: Reporter, range: Range, cutoff: string, settings: Settings, weeks = true): SummaryRow[] {
+export function summaryRows(reporter: Reporter, range: Range, cutoff: string, settings: Settings, weeks = true, extraDates?: ReadonlySet<string>): SummaryRow[] {
   if (range.start > range.end) return []
   const rows: SummaryRow[] = []
   const groups = Map.groupBy([...dates(range)], date => monthStart(date))
@@ -81,7 +81,7 @@ export function summaryRows(reporter: Reporter, range: Range, cutoff: string, se
       const week = weekNumber(weekDates[0])
       for (const date of weekDates) {
         const status = reporter.state(date, cutoff)
-        if (status === 'Non-working day' || (!reporter.byDate.has(date) && !reporter.closed(date) && !settings.workingDays.includes(weekday(date)))) continue
+        if (!extraDates?.has(date) && !reporter.byDate.has(date) && !reporter.closed(date) && !settings.workingDays.includes(weekday(date))) continue
         rows.push({ month: name, week, date, label: shortDate(date), status, kind: 'day', kpi: date <= cutoff ? reporter.nullable({ start: date, end: date }) : null })
       }
       if (weeks) rows.push({ month: name, week, label: 'Weekly subtotal', status: '', kind: 'week', kpi: reporter.nullable({ start: weekDates[0], end: earlier(weekDates.at(-1)!, cutoff) }) })
