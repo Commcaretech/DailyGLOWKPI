@@ -10,6 +10,7 @@ import { summaryRows } from '../lib/reporting'
 import { norm } from '../lib/kpi'
 import { shortDate } from '../lib/dates'
 import { seedDemo } from '../lib/demo'
+import { checkSync, downloadShared, readLastSyncedAt, uploadShared, type ServerSnapshot, type SyncStatus } from '../lib/sync'
 
 export default function SettingsPage() {
   const app = useApp()
@@ -22,6 +23,9 @@ export default function SettingsPage() {
   const [backup, setBackup] = useState<Backup | null>(null)
   const [password, setPassword] = useState('')
   const [storage, setStorage] = useState('')
+  const [sync, setSync] = useState<{ status: SyncStatus; server: ServerSnapshot | null; hash: string } | null>(null)
+  const [syncAt, setSyncAt] = useState(readLastSyncedAt())
+  const syncLabel: Record<SyncStatus, string> = { unknown: 'Not checked yet', synced: 'Up to date with the shared workspace', behind: 'The shared workspace has newer records', ahead: 'This device has records not yet shared', conflict: 'Both copies changed — load the shared copy first, then save again', offline: 'Shared workspace unreachable', unavailable: 'Shared workspace unavailable' }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const update = <K extends keyof Settings>(key: K, value: Settings[K]) => setForm(current => ({ ...current, [key]: value }))
@@ -127,6 +131,19 @@ export default function SettingsPage() {
         <Button variant="danger" disabled={busy || range.start > range.end} onClick={() => window.confirm('Delete attendance, donations and notes from ' + range.start + ' through ' + range.end + '?') && void action(() => deleteRange(db, range), 'Selected reporting period deleted.')}>Delete selected reporting period</Button>
         <Button variant="danger" disabled={busy} onClick={() => window.prompt('Type CLEAR to delete every record in this workspace.') === 'CLEAR' && void action(async () => { await clearDB(db); app.go('overview') }, 'Workspace data cleared.')}>Clear all application data</Button>
       </div>
+    </Panel>
+    <Panel title="Shared workspace (Neon)">
+      <p className="muted">The shared copy lives in Neon so every staff device sees the same records. Saving here uploads this device&apos;s workspace; loading replaces it with the shared copy. If someone else saved first, your upload is refused instead of overwriting their work — load the shared copy, then save again.</p>
+      {demoMode
+        ? <p className="notice">Demo mode never syncs. Exit demo mode to use the shared workspace.</p>
+        : <>
+          <div className="actions wrap">
+            <Button disabled={busy} onClick={() => void action(async () => { setSync(await checkSync(db)); setSyncAt(readLastSyncedAt()) }, 'Shared workspace checked.')}>Check shared workspace</Button>
+            <Button variant="primary" disabled={busy || sync?.status === 'conflict'} onClick={() => void action(async () => { await uploadShared(db, settings.preparedBy || 'staff'); setSync(await checkSync(db)); setSyncAt(readLastSyncedAt()) }, 'Saved to the shared workspace.')}>Save to shared workspace</Button>
+            <Button disabled={busy || !sync?.server || sync.server.empty} onClick={() => window.confirm('Replace this device\u2019s workspace with the shared copy? Unsaved local changes will be lost.') && void action(async () => { if (sync?.server) { await downloadShared(db, sync.server); setSync(await checkSync(db)); setSyncAt(readLastSyncedAt()) } }, 'Shared workspace loaded.')}>Load shared copy</Button>
+          </div>
+          {sync && <p className="muted">{syncLabel[sync.status]}{sync.server?.createdAt ? ' — shared copy saved ' + shortDate(sync.server.createdAt.slice(0, 10)) : ''}{syncAt ? ' — last synced ' + shortDate(syncAt.slice(0, 10)) : ''}</p>}
+        </>}
     </Panel>
     <Panel title="Demo mode">
       <p className="muted">Demo figures come from fictional attendance in a dedicated browser database.</p>
