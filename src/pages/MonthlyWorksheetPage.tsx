@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { CalendarDays, ClipboardCheck, HandCoins, Printer, Settings2, UserRound, UsersRound } from 'lucide-react'
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { CalendarDays, Maximize, Printer, Settings2, X } from 'lucide-react'
 import { useApp } from '../context'
 import { Button, ErrorText, Field, Modal } from '../components/ui'
 import { WorksheetCustomize } from '../components/WorksheetCustomize'
@@ -14,46 +14,76 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const ordinals = ['1st', '2nd', '3rd', '4th', '5th', '6th']
 const number = new Intl.NumberFormat('en-SG')
 const tableDate = (date: string) => Number(date.slice(8)) + '/' + Number(date.slice(5, 7)) + '/' + date.slice(0, 4)
-const titles: Partial<Record<Metric, string>> = { unique: 'Unique seniors', ib: 'IB', ob: 'OB', male: 'Male', minority: 'Minority', inactive: 'Inactive', cafe: 'Cafe' }
+const titles: Partial<Record<Metric, string>> = { unique: 'Unique', ib: 'IB (%)', ob: 'OB (%)', male: 'Male (%)', minority: 'Minority (%)', inactive: 'Inactive', cafe: 'Courtyard Cafe' }
 
-function Figure({ kpi, metric, total = false }: { kpi: KPIs | null; metric: Metric; total?: boolean }) {
-  if (!kpi) return '—'
+function Figure({ kpi, metric }: { kpi: KPIs; metric: Metric }) {
   const count = metricCount(kpi, metric)
   if (count === null) return 'N/A'
   const rate = hasRate(metric) ? kpi.rates[metric] : null
-  return <>{number.format(count)}{rate !== null && <small className="worksheet-rate">{(rate * 100).toFixed(total ? 2 : metric === 'minority' ? 2 : 0)}%</small>}</>
+  return <>{number.format(count)}{rate !== null && <small className="worksheet-rate"> ({(rate * 100).toFixed(metric === 'minority' ? 2 : 0)}%)</small>}</>
+}
+
+function FitWorksheet({ children }: { children: ReactNode }) {
+  const host = useRef<HTMLDivElement>(null)
+  const sheet = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const viewport = host.current!
+    const page = sheet.current!
+    const measure = () => {
+      const width = viewport.clientWidth
+      const height = Math.max(1, window.innerHeight - viewport.getBoundingClientRect().top - 12)
+      if (!width || !page.offsetWidth || !page.offsetHeight) return
+      const scale = Math.min(width / page.offsetWidth, height / page.offsetHeight)
+      viewport.style.height = Math.ceil(page.offsetHeight * scale) + 'px'
+      page.style.left = Math.max(0, (width - page.offsetWidth * scale) / 2) + 'px'
+      page.style.transform = 'scale(' + scale + ')'
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewport)
+    observer.observe(page)
+    window.addEventListener('resize', measure)
+    measure()
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure) }
+  }, [])
+  return <div ref={host} className="worksheet-fit"><div className="worksheet-sheet" ref={sheet}>{children}</div></div>
+}
+
+function ScreenshotView({ close, children }: { close: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => { dialog.current?.showModal() }, [])
+  return <dialog ref={dialog} className="worksheet-screenshot" aria-label="Screenshot view" onClose={close}>
+    <Button className="worksheet-exit no-print" aria-label="Exit screenshot view" onClick={() => dialog.current?.close()}><X size={16}/></Button>
+    <FitWorksheet>{children}</FitWorksheet>
+  </dialog>
 }
 
 function DonationWeek({ week, days, entries }: { week: number; days: string[]; entries: Donation[] }) {
   const total = collectionTotals(entries, { start: days[0], end: days.at(-1)! })
-  const rows = days.flatMap(date => {
-    const saved = entries.filter(entry => entry.date === date)
-    const daily = collectionTotals(saved, { start: date, end: date }).donation
-    return [
-      { title: shortDate(date), note: weekdays[weekday(date)], amount: daily },
-      ...saved.filter(entry => !isCafeDonation(entry)).map(entry => ({ title: entry.category, note: '', amount: entry.status === 'Recorded' ? entry.cents : null })),
-    ]
-  })
-  return <details className="worksheet-donation-week">
-    <summary><span>Week {week}<small>{shortDate(days[0]).replace(/ \d{4}$/, '')} – {shortDate(days.at(-1)!).replace(/ \d{4}$/, '')}</small></span><strong>{currency(total.combined)}</strong></summary>
-    <table aria-label={ordinals[week - 1] + ' week collections'}>
-      <thead><tr><th scope="col">Date or collection</th><th scope="col">Amount</th></tr></thead>
-      <tbody>{rows.map((row, index) => <tr key={index}><td>{row.title}{row.note && <small>{row.note}</small>}</td><td>{currency(row.amount)}</td></tr>)}</tbody>
-    </table>
-  </details>
+  const additional = entries.filter(entry => entry.date >= days[0] && entry.date <= days.at(-1)! && !isCafeDonation(entry))
+  return <table className="worksheet-donation-week" aria-label={ordinals[week - 1] + ' week collections'}>
+    <tbody>
+      <tr><th rowSpan={days.length + additional.length + 1} scope="rowgroup">{ordinals[week - 1]} week</th><th scope="col">Day</th><th scope="col">Date</th><th scope="col">Amount</th></tr>
+      {days.map(date => {
+        const cents = collectionTotals(entries, { start: date, end: date }).donation
+        return <tr key={date}><td>{weekdays[weekday(date)]}</td><td>{tableDate(date)}</td><td>{cents === null ? '' : currency(cents)}</td></tr>
+      })}
+      {additional.map(entry => <tr key={entry.id}><td colSpan={2}>{entry.category}</td><td>{entry.status === 'Recorded' ? currency(entry.cents) : ''}</td></tr>)}
+      <tr className="worksheet-week-total"><th scope="row">Week {week} total</th><td colSpan={3}>{currency(total.combined)}</td></tr>
+    </tbody>
+  </table>
 }
 
 export default function MonthlyWorksheetPage() {
-  const { date, latest, today, reporter, settings, data, go, db } = useApp()
+  const { date, latest, today, reporter, settings, data, go, db, demoMode } = useApp()
   const [month, setMonth] = useState((date || latest || today).slice(0, 7))
   const [customizing, setCustomizing] = useState(false)
+  const [screenshot, setScreenshot] = useState(false)
   const [cell, setCell] = useState<{ column: string; label: string; date: string; value: string } | null>(null)
   const [cellError, setCellError] = useState('')
   const [saving, setSaving] = useState(false)
   const savedLayout = data.options.find(option => option.id === worksheetLayoutKey)?.value
   const layout = useMemo(() => readWorksheetLayout(savedLayout), [savedLayout])
   const columns = metrics.filter(([key]) => layout.columns.includes(key))
-  const width = 1 + columns.length + layout.custom.length
   const model = useMemo(() => {
     const range = { start: monthStart(month), end: monthEnd(month) }
     const cutoff = earlier(range.end, today)
@@ -65,17 +95,13 @@ export default function MonthlyWorksheetPage() {
       reporter.closed(day) || entries.some(entry => entry.date === day)), weekNumber)]
     return { range, cutoff, rows, weeks, entries, totals: collectionTotals(entries, { ...range, end: cutoff }) }
   }, [month, reporter, settings, today, data.donations, layout.allDates, layout.extraDates])
-  const groups = [...Map.groupBy(model.rows.filter(row => row.kind === 'day'), row => row.week)]
+  const days = model.rows.filter(row => row.kind === 'day')
+  const groups = [...Map.groupBy(days, row => row.week)]
   const monthly = model.rows.find(row => row.kind === 'month')?.kpi ?? null
   const overall = model.rows.find(row => row.kind === 'cumulative')?.kpi ?? null
-  const monthName = monthLabel(month)
+  const period = monthLabel(month)
+  const monthName = period.split(' ')[0]
   const otherCollections = model.entries.some(entry => entry.status === 'Recorded' && entry.cents !== null && !isCafeDonation(entry))
-  const cards = [
-    { label: 'Programmes', value: monthly?.programmes, icon: ClipboardCheck },
-    { label: 'Attendances', value: monthly?.attendances, icon: UsersRound },
-    { label: 'Unique seniors', value: monthly?.unique, icon: UserRound },
-    { label: 'Cafe donations', value: currency(model.totals.donation), icon: HandCoins },
-  ]
 
   async function saveLayout(draft: WorksheetLayout) {
     await db.transaction('rw', db.options, async () => {
@@ -107,74 +133,69 @@ export default function MonthlyWorksheetPage() {
     }
   }
 
+  const sheet = <>
+    <header className="worksheet-heading"><h2>{settings.programme} Monthly Summary · {period}</h2>
+      <p>{settings.centre} · Figures through {shortDate(model.cutoff)}{demoMode && ' · Demo data'}</p></header>
+    <div className="worksheet-body">
+      <table className="worksheet-kpis" aria-label={period + ' attendance'}>
+        <thead><tr><th scope="col">Month</th><th scope="col">Week</th><th scope="col">Date</th>{columns.map(([key, label]) => <th key={key} scope="col">{titles[key] ?? label}</th>)}{layout.custom.map(column => <th key={column.id} scope="col">{column.label}</th>)}</tr></thead>
+        <tbody>{groups.map(([week, rows], groupIndex) => <Fragment key={week}>{rows.map((row, index) => {
+          const day = row.date!
+          const exception = reporter.closed(day)
+          const imported = row.status.startsWith('Imported')
+          const note = exception ? [exception.type, exception.description].filter(Boolean).join(' · ') : imported ? '' : row.status === 'Non-working day' ? 'Added date' : row.status
+          const banner = !!exception && !row.kpi && columns.length > 0
+          return <tr key={day} className={exception ? 'worksheet-exception' : undefined}>
+            {groupIndex === 0 && index === 0 && <th scope="rowgroup" rowSpan={days.length} className="worksheet-month">{monthName}</th>}
+            {index === 0 && <td className="worksheet-week-number" rowSpan={rows.length}>{week}</td>}
+            <th scope="row" className="worksheet-date" title={note || undefined}>
+              {imported && !screenshot ? <button type="button" onClick={() => go('daily', day)}>{tableDate(day)}</button> : tableDate(day)}
+              {!banner && (exception || row.status === 'Non-working day') && <small>{note}</small>}
+            </th>
+            {banner ? <td colSpan={columns.length} className="worksheet-exception-banner">{note}</td> :
+              columns.map(([key]) => <td key={key}>{row.kpi && <Figure kpi={row.kpi} metric={key}/>}</td>)}
+            {layout.custom.map(column => <td key={column.id} className="worksheet-custom-value">
+              {screenshot ? column.values[day] : <button type="button" aria-label={'Edit ' + column.label + ' for ' + shortDate(day)} onClick={() => {
+                setCellError('')
+                setCell({ column: column.id, label: column.label, date: day, value: column.values[day] ?? '' })
+              }}>{column.values[day] || <span className="worksheet-add-value">+</span>}</button>}
+            </td>)}
+          </tr>
+        })}</Fragment>)}</tbody>
+        <tfoot>
+          <tr className="worksheet-total"><th scope="row" colSpan={3}>Monthly total</th>{columns.map(([key]) => <td key={key}>{monthly && (metricCount(monthly, key) ?? 'N/A')}</td>)}{layout.custom.map(column => <td key={column.id}/>)}</tr>
+          {columns.some(([key]) => hasRate(key)) && <tr className="worksheet-percentages"><th scope="row" colSpan={3}>% of unique seniors</th>{columns.map(([key]) => <td key={key}>{monthly && hasRate(key) && (monthly.rates[key] === null ? 'N/A' : (monthly.rates[key] * 100).toFixed(2) + '%')}</td>)}{layout.custom.map(column => <td key={column.id}/>)}</tr>}
+          <tr className="worksheet-total"><th scope="row" colSpan={3}>Overall total</th>{columns.map(([key]) => <td key={key}>{overall && (metricCount(overall, key) ?? 'N/A')}</td>)}{layout.custom.map(column => <td key={column.id}/>)}</tr>
+        </tfoot>
+      </table>
+      <section className="worksheet-donations" aria-label="Weekly collections">
+        <h3>{settings.programme} Donations ({monthName})</h3>
+        <div className="worksheet-donation-grid">
+          <div>{model.weeks.slice(0, 2).map(([week, days]) => <DonationWeek key={week} week={week} days={days} entries={model.entries}/>)}
+            <p className="worksheet-donation-total"><span>Cafe donations <strong>{currency(model.totals.donation)}</strong></span>{otherCollections && <span>All collections <strong>{currency(model.totals.combined)}</strong></span>}</p>
+          </div>
+          <div>{model.weeks.slice(2).map(([week, days]) => <DonationWeek key={week} week={week} days={days} entries={model.entries}/>)}</div>
+        </div>
+      </section>
+    </div>
+  </>
+
   return <>
     <div className="worksheet-toolbar no-print">
       <label><CalendarDays size={17}/> <span className="sr-only">Month</span><input type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)}/></label>
       <div className="actions wrap">
+        <Button onClick={() => go('cafe', month + '-01')}>Record donation</Button>
         <Button onClick={() => setCustomizing(true)}><Settings2 size={16}/> Customize</Button>
+        <Button variant="primary" onClick={() => setScreenshot(true)}><Maximize size={16}/> Screenshot view</Button>
         <Button onClick={() => {
-          const weeks = [...document.querySelectorAll<HTMLDetailsElement>('.worksheet-donation-week:not([open])')]
           const style = document.createElement('style')
           style.textContent = '@page { size: A3 landscape; margin: 8mm }'
           document.head.append(style)
-          weeks.forEach(week => { week.open = true })
-          try { window.print() } finally {
-            weeks.forEach(week => { week.open = false })
-            style.remove()
-          }
+          try { window.print() } finally { style.remove() }
         }}><Printer size={16}/> Print</Button>
       </div>
     </div>
-    <section className="worksheet-overview" aria-label={monthName + ' highlights'}>
-      <header><h2>{monthName}</h2><p>{settings.programme} · {settings.centre}</p></header>
-      <div className="worksheet-cards">{cards.map(({ label, value, icon: Icon }) => <div key={label}>
-        <span><Icon size={17} aria-hidden="true"/>{label}</span>
-        <strong>{typeof value === 'number' ? number.format(value) : value ?? '—'}</strong>
-      </div>)}</div>
-    </section>
-    <section className="worksheet-panel" aria-labelledby="worksheet-attendance">
-      <header className="worksheet-panel-heading"><div><h2 id="worksheet-attendance">Daily attendance</h2><p>Figures through {shortDate(model.cutoff)}</p></div></header>
-      <div className="worksheet-scroll" tabIndex={0} aria-label="Monthly attendance worksheet">
-        <table className="worksheet-kpis" aria-label={monthName + ' attendance'}>
-          <thead><tr><th scope="col">Date</th>{columns.map(([key, label]) => <th key={key} scope="col">{titles[key] ?? label}</th>)}{layout.custom.map(column => <th key={column.id} scope="col">{column.label}</th>)}</tr></thead>
-          {groups.map(([week, rows]) => <tbody key={week}>
-            <tr className="worksheet-week-heading"><th scope="rowgroup" colSpan={width}>Week {week}</th></tr>
-            {rows.map(row => {
-              const day = row.date!
-              const exception = reporter.closed(day)
-              const imported = row.status.startsWith('Imported')
-              const note = exception ? [exception.type, exception.description].filter(Boolean).join(' · ') : imported ? '' : row.status === 'Non-working day' ? 'Added date' : row.status
-              return <tr key={day} className={exception ? 'worksheet-exception' : row.kpi ? undefined : 'worksheet-pending'}>
-                <th scope="row" className="worksheet-date">
-                  {imported ? <button type="button" onClick={() => go('daily', day)}>{tableDate(day)}</button> : tableDate(day)}
-                  {note && <small>{note}</small>}
-                </th>
-                {columns.map(([key]) => <td key={key}><Figure kpi={row.kpi} metric={key}/></td>)}
-                {layout.custom.map(column => <td key={column.id} className="worksheet-custom-value">
-                  <button type="button" aria-label={'Edit ' + column.label + ' for ' + shortDate(day)} onClick={() => {
-                    setCellError('')
-                    setCell({ column: column.id, label: column.label, date: day, value: column.values[day] ?? '' })
-                  }}>{column.values[day] || <span className="worksheet-add-value">+</span>}</button>
-                </td>)}
-              </tr>
-            })}
-          </tbody>)}
-          <tfoot>
-            <tr className="worksheet-total"><th scope="row">Monthly total</th>{columns.map(([key]) => <td key={key}><Figure kpi={monthly} metric={key} total/></td>)}{layout.custom.map(column => <td key={column.id}/>)}</tr>
-            <tr className="worksheet-overall"><th scope="row">Overall total</th>{columns.map(([key]) => <td key={key}><Figure kpi={overall} metric={key} total/></td>)}{layout.custom.map(column => <td key={column.id}/>)}</tr>
-          </tfoot>
-        </table>
-      </div>
-    </section>
-    <section className="worksheet-panel worksheet-donations" aria-labelledby="worksheet-donations">
-      <header className="worksheet-panel-heading">
-        <div><h2 id="worksheet-donations">Weekly collections</h2><p className="worksheet-donation-total">Cafe donations <strong>{currency(model.totals.donation)}</strong>{otherCollections && <> · All collections <strong>{currency(model.totals.combined)}</strong></>}</p></div>
-        <Button variant="primary" className="no-print" onClick={() => go('cafe', month + '-01')}>Record donation</Button>
-      </header>
-      <div className="worksheet-donation-grid">{model.weeks.map(([week, days]) =>
-        <DonationWeek key={week} week={week} days={days} entries={model.entries}/>
-      )}</div>
-    </section>
+    {screenshot ? <ScreenshotView close={() => setScreenshot(false)}>{sheet}</ScreenshotView> : <FitWorksheet>{sheet}</FitWorksheet>}
     {customizing && <WorksheetCustomize value={layout} range={model.range} close={() => setCustomizing(false)} save={saveLayout}/>}
     {cell && <Modal title={'Edit ' + cell.label} close={() => setCell(null)}>
       <p>{shortDate(cell.date)}</p>

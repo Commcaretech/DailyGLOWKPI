@@ -1,6 +1,6 @@
 # Staff user guide
 
-**Monthly Summary** opens first. Pick a month to view the totals, daily attendance and weekly collections. Select an imported date to open its Daily Report, or choose **Record donation** to enter a collection. **More** contains the detailed summary, exports and other tools.
+**Monthly Summary** opens first. Pick a month to see attendance and totals next to the weekly collections. The sheet scales to fit the window. Choose **Screenshot view** for a clean capture and press **Escape** to return. Select an imported date to open its Daily Report, or choose **Record donation** to enter a collection. **More** contains the detailed summary, exports and other tools.
 
 Use **Customize** to show all calendar dates, add an individual reporting date, choose reporting columns or create a text column for entries such as event notes. Save the layout, then select a custom cell to enter text. The workspace stores the layout and custom entries with its backup. Extra dates and text columns leave attendance and donation totals unchanged.
 
