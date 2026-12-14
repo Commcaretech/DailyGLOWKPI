@@ -5,7 +5,7 @@ import { SummaryTable } from '../components/SummaryTable'
 import { monthEnd, monthStart, rangeLabel, shortDate, type Range } from '../lib/dates'
 import { metrics, metric } from '../lib/kpi'
 import { copyText, plainCell, summarySheet, xlsx } from '../lib/exports'
-import { cumulativeRange, summaryRows } from '../lib/reporting'
+import { cumulativeRange, earlier, summaryRows } from '../lib/reporting'
 import { closureTypes, type Closure } from '../lib/model'
 
 export default function MonthlySummaryPage() {
@@ -49,7 +49,7 @@ export default function MonthlySummaryPage() {
       <ErrorText>{error}</ErrorText>
     </Panel>
     <Panel title={rangeLabel(range)} className={full ? 'full-table print-target' : 'print-target'} aside={full && <Button className="no-print" onClick={() => setFull(false)}>Exit full screen</Button>}>
-      <p className="muted">Cumulative period {rangeLabel(cumulativeRange(settings, today))}. Assessments use {settings.assessmentMethod === 'daily' ? 'daily unique totals' : 'distinct participants'} and cafe uses {settings.cafeMethod === 'daily' ? 'daily unique totals' : 'distinct participants'}.</p>
+      <p className="muted">Cumulative period {rangeLabel(cumulativeRange(settings, earlier(range.end, today)))}. Assessments use {settings.assessmentMethod === 'daily' ? 'daily unique totals' : 'distinct participants'} and cafe uses {settings.cafeMethod === 'daily' ? 'daily unique totals' : 'distinct participants'}.</p>
       {range.end < range.start ? <Empty>Choose an end date on or after the start.</Empty> : <SummaryTable rows={rows} display={display} latest={latest} columns={columns} select={date => { setDetail(date); setPage(1) }}/>}
     </Panel>
     <Panel title="Mark a reporting date" className="no-print">

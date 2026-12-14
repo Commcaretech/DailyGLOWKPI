@@ -8,9 +8,11 @@ export const aap = (value = '') => /^\d+$/.test(value.trim()) && Number.isSafeIn
 export const boundary = (value = '') => norm(value) === 'yes' ? 'IB' : norm(value) === 'no' ? 'OB' : ''
 const genderValues = new Map([['m', 'Male'], ['male', 'Male'], ['f', 'Female'], ['female', 'Female'], ['non-binary', 'Non-binary'], ['other', 'Other']])
 export const gender = (value = '') => genderValues.get(norm(value)) || ''
+const unknownRaces = new Set(['', 'unknown', 'n/a', 'na', 'unspecified', 'not stated'])
 export const race = (value: string | undefined, settings: Settings) => {
   const key = norm(value)
-  return key && Object.hasOwn(settings.raceMap, key) ? settings.raceMap[key] || '' : ''
+  const mapped = !unknownRaces.has(key) && Object.hasOwn(settings.raceMap, key) ? settings.raceMap[key].trim() : ''
+  return unknownRaces.has(norm(mapped)) ? '' : mapped
 }
 export function classify(name: string, rules: Rule[]): Category {
   const key = activityKey(name)
@@ -143,12 +145,20 @@ export const metrics = [
   ['sppb', 'SPPB'], ['tanita', 'Tanita'], ['cafe', 'Courtyard Cafe'],
 ] as const
 export type Metric = typeof metrics[number][0]
+export const rateMetrics = ['ib', 'ob', 'male', 'minority', 'inactive'] as const
+export function hasRate(key: Metric): key is typeof rateMetrics[number] {
+  return rateMetrics.some(rate => rate === key)
+}
+export function metricCount(kpi: KPIs | null, key: Metric): number | null {
+  if (!kpi || (kpi.unique > 0 && hasRate(key) && kpi.rates[key] === null)) return null
+  return kpi[key]
+}
 export function metric(kpi: KPIs | null, key: Metric, display: Settings['display']): string {
   if (!kpi) return '—'
-  if (Object.hasOwn(kpi.rates, key)) {
-    const rate = kpi.rates[key as keyof KPIs['rates']]
+  if (hasRate(key)) {
+    const rate = kpi.rates[key]
     if (display === 'Percentage') return percent(rate)
-    if (rate === null && kpi.unique) return 'N/A'
+    if (metricCount(kpi, key) === null) return 'N/A'
     if (display === 'Both') return kpi[key] + ' (' + percent(rate) + ')'
   }
   return String(kpi[key])

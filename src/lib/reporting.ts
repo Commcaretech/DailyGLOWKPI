@@ -1,5 +1,5 @@
 import { dates, inRange, monday, monthEnd, monthLabel, monthStart, shift, shortDate, weekNumber, weekday, type Range } from './dates'
-import { calculate, firstObservations, metrics, type KPIs, type RecordView } from './kpi'
+import { calculate, firstObservations, metrics, norm, type KPIs, type RecordView } from './kpi'
 import type { Closure, Donation, Settings } from './model'
 
 export const earlier = (a: string, b: string) => a < b ? a : b
@@ -8,7 +8,10 @@ export function makeReporter(rows: RecordView[], settings: Settings, closures: C
   const first = firstObservations(rows, settings)
   const byDate = Map.groupBy(rows, row => row.date)
   const keys = [...byDate.keys()].sort()
-  const closed = (date: string) => closures.find(c => c.date === date || (c.until && c.date <= date && date <= c.until && weekday(c.date) === weekday(date)))
+  const exactClosures = new Map(closures.map(closure => [closure.date, closure]))
+  const recurring = closures.filter(closure => closure.until).sort((a, b) => b.date.localeCompare(a.date))
+  const closed = (date: string) => exactClosures.get(date) ?? recurring.find(c =>
+    c.date <= date && date <= c.until! && weekday(c.date) === weekday(date))
   const state = (date: string, cutoff: string) => {
     const closure = closed(date)
     if (date > cutoff) return 'Future date'
@@ -38,8 +41,11 @@ export function makeReporter(rows: RecordView[], settings: Settings, closures: C
     return closures.some(c => {
       if (c.type !== 'No Activities' || c.date > range.end || (c.until || c.date) < range.start) return false
       const start = c.date > range.start ? c.date : range.start
-      const first = shift(start, (weekday(c.date) - weekday(start) + 7) % 7)
-      return first <= earlier(range.end, c.until || c.date) && closed(first)?.type === 'No Activities'
+      const end = earlier(range.end, c.until || c.date)
+      for (let date = shift(start, (weekday(c.date) - weekday(start) + 7) % 7); date <= end; date = shift(date, 7)) {
+        if (closed(date)?.type === 'No Activities') return true
+      }
+      return false
     })
   }
   const nullable = (range: Range) => hasData(range) ? run(range) : null
@@ -47,10 +53,17 @@ export function makeReporter(rows: RecordView[], settings: Settings, closures: C
   return { keys, byDate, run, nullable, closed, state, missing }
 }
 export type Reporter = ReturnType<typeof makeReporter>
+export const isCafeDonation = (entry: Donation) => norm(entry.category) === 'cafe donation'
+export function amountInCents(input: string) {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(input.trim())
+  if (!match) return null
+  const cents = Number(match[1] + (match[2] ?? '').padEnd(2, '0'))
+  return Number.isSafeInteger(cents) ? cents : null
+}
 export function collectionTotals(entries: Donation[], range: Range) {
   const included = entries.filter(row => inRange(row.date, range))
-  const recorded = included.filter(row => row.status === 'Recorded')
-  const donations = recorded.filter(row => row.category.toLowerCase() === 'cafe donation')
+  const recorded = included.filter(row => row.status === 'Recorded' && row.cents !== null)
+  const donations = recorded.filter(isCafeDonation)
   return {
     donation: donations.length ? donations.reduce((sum, row) => sum + (row.cents ?? 0), 0) : null,
     combined: recorded.length ? recorded.reduce((sum, row) => sum + (row.cents ?? 0), 0) : null,
@@ -59,6 +72,7 @@ export function collectionTotals(entries: Donation[], range: Range) {
 }
 export type SummaryRow = { month: string; week: number | null; label: string; date?: string; status: string; kind: 'day' | 'week' | 'month' | 'cumulative'; kpi: KPIs | null }
 export function summaryRows(reporter: Reporter, range: Range, cutoff: string, settings: Settings, weeks = true): SummaryRow[] {
+  if (range.start > range.end) return []
   const rows: SummaryRow[] = []
   const groups = Map.groupBy([...dates(range)], date => monthStart(date))
   for (const [month, days] of groups) {
@@ -74,7 +88,7 @@ export function summaryRows(reporter: Reporter, range: Range, cutoff: string, se
     }
     rows.push({ month: name, week: null, label: 'Monthly total', status: '', kind: 'month', kpi: reporter.nullable({ start: days[0], end: earlier(days.at(-1)!, cutoff) }) })
   }
-  rows.push({ month: '', week: null, label: 'Cumulative total', status: '', kind: 'cumulative', kpi: reporter.nullable(cumulativeRange(settings, cutoff)) })
+  rows.push({ month: '', week: null, label: 'Cumulative total', status: '', kind: 'cumulative', kpi: reporter.nullable(cumulativeRange(settings, earlier(range.end, cutoff))) })
   return rows
 }
 export function reportModel(reporter: Reporter, date: string, month: string, cutoff: string, settings: Settings, donations: Donation[]) {

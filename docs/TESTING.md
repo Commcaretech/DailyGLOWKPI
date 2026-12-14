@@ -32,7 +32,7 @@ Measured on an Intel Core i5-1145G7 in Chromium 160 with one Playwright worker.
 | Save and display confirmation | 15.6 s |
 | Open daily report and verify figures | 9.2 s |
 
-All 17 Vitest tests and all four Playwright tests passed.
+The calculation audit passed 21 Vitest tests and five Playwright tests, including month-end cutoffs, unavailable percentages, recurring closure overrides, exact donation amounts and future-dated collections.
 
 ## Verification boundaries
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { calculate, classify, effective, metric, pct } from '../src/lib/kpi'
+import { calculate, classify, effective, metric, metricCount, pct } from '../src/lib/kpi'
 import { defaults, type Attendance, type Cells } from '../src/lib/model'
 import { autoMap, parseDelimited, prepare } from '../src/lib/imports'
-import { collectionTotals, makeReporter, reportModel, summaryRows } from '../src/lib/reporting'
+import { amountInCents, collectionTotals, makeReporter, reportModel, summaryRows } from '../src/lib/reporting'
 import { issuesFor, reconcile } from '../src/lib/quality'
 import { periodRange, weekNumber } from '../src/lib/dates'
-import { reportLines, reportSheets } from '../src/lib/exports'
+import { reportLines, reportSheets, summarySheet } from '../src/lib/exports'
 
 const first = '2026-12-07', second = '2026-12-08', end = '2026-12-31'
 const all = { start: first, end }
@@ -93,6 +93,52 @@ describe('KPI definitions', () => {
   })
 })
 describe('operational reporting', () => {
+  it('reconciles daily, monthly, overall and exported totals at the selected month boundary', () => {
+    const history = effective([
+      row('2026-11-30', 11),
+      row('2026-11-30', 12, { memberId: 'Member E', isClient: 'No' }),
+      ...source,
+      row('2027-01-04', 13, { memberId: 'Member Z' }),
+    ], defaults)
+    const timeline = makeReporter(history, defaults, [])
+    const december = { start: '2026-12-01', end }
+    const summary = summaryRows(timeline, december, '2027-01-04', defaults)
+    const monthly = summary.find(item => item.kind === 'month')?.kpi
+    expect(monthly).toMatchObject({ programmes: 3, attendances: 5, unique: 3, ib: 1, ob: 2, male: 1, minority: 2, inactive: 2, newIB: 0, newOB: 1, sppb: 1, tanita: 1, cafe: 1 })
+    expect(monthly?.rates).toEqual({ ib: 1 / 3, ob: 2 / 3, male: 1 / 3, minority: 2 / 3, inactive: 2 / 3 })
+    expect(summary.at(-1)?.kpi).toMatchObject({ programmes: 4, attendances: 7, unique: 4, newIB: 1, newOB: 2 })
+    const sheet = summarySheet(summary, 'Both')
+    const monthlyRow = sheet.rows.find(item => item[2] === 'Monthly total')!
+    expect(monthlyRow[sheet.headers.indexOf('IB members (%)')]).toBe(1 / 3)
+    expect(monthlyRow[sheet.headers.indexOf('Unique seniors')]).toBe(3)
+  })
+  it('preserves unknown demographics in counts and exports, including mappings to unknown', () => {
+    const settings = { ...defaults, raceMap: { ...defaults.raceMap, unknown: 'Indian', unspecified: 'Unknown', withheld: ' Unknown ' } }
+    const history = effective([
+      row(first, 1, { race: 'unknown', aapCount: '', gender: '', isClient: '' }),
+      row(first, 2, { memberId: 'Member B', race: 'withheld', aapCount: '', gender: '', isClient: '' }),
+    ], settings)
+    const r = makeReporter(history, settings, [])
+    const kpi = r.run(all)
+    expect(kpi.knownRace).toBe(0)
+    for (const key of ['ib', 'ob', 'male', 'minority', 'inactive'] as const) expect(metricCount(kpi, key)).toBeNull()
+    const sheet = summarySheet(summaryRows(r, all, second, settings), 'Both')
+    const monthly = sheet.rows.find(item => item[2] === 'Monthly total')!
+    expect(monthly[sheet.headers.indexOf('Minority members')]).toBeNull()
+    expect(monthly[sheet.headers.indexOf('Inactive members (%)')]).toBeNull()
+    const knownZero = makeReporter(effective([row(first, 1)], settings), settings, []).run(all)
+    expect(metricCount(knownZero, 'minority')).toBe(0)
+    expect(knownZero.rates.minority).toBe(0)
+  })
+  it('gives exact exceptions precedence and detects the next applicable recurring zero-activity day', () => {
+    const r = makeReporter([], defaults, [
+      { id: 'a', date: '2026-12-07', until: '2026-12-28', type: 'No Activities', description: '' },
+      { id: 'b', date: '2026-12-14', type: 'Public Holiday', description: '' },
+    ])
+    expect(r.state('2026-12-14', end)).toBe('Public Holiday')
+    expect(r.nullable({ start: '2026-12-14', end: '2026-12-14' })).toBeNull()
+    expect(r.nullable({ start: '2026-12-14', end: '2026-12-21' })?.attendances).toBe(0)
+  })
   it('distinguishes closure, no activity, missing, future and recorded weekends', () => {
     const saturday = '2026-12-12'
     const r = makeReporter(effective([...source, row(saturday, 12)], defaults), defaults, [
@@ -116,6 +162,23 @@ describe('operational reporting', () => {
     ], all)
     expect(totals).toEqual({ donation: 0, combined: 1200, untracked: 1 })
     expect(collectionTotals([], all).donation).toBeNull()
+  })
+  it('reconciles the reference weekly collection amounts and parses cents exactly', () => {
+    const pairs = [
+      ['2026-12-01', '4'], ['2026-12-02', '2.60'], ['2026-12-03', '0.00'], ['2026-12-04', '3.00'],
+      ['2026-12-07', '4'], ['2026-12-08', '3'], ['2026-12-09', '22'], ['2026-12-10', '16.90'],
+      ['2026-12-11', '12'], ['2026-12-12', '6'], ['2026-12-12', '22'],
+    ]
+    const entries = pairs.map(([date, amount], id) => ({
+      id: String(id), date, cents: amountInCents(amount), category: id === 10 ? 'Outing deposit' : 'Cafe donation', status: 'Recorded' as const, notes: '',
+    }))
+    expect(collectionTotals(entries, { start: '2026-12-01', end: '2026-12-06' })).toMatchObject({ donation: 960, combined: 960 })
+    expect(collectionTotals(entries, { start: first, end: '2026-12-13' })).toMatchObject({ donation: 6390, combined: 8590 })
+    expect(collectionTotals(entries, { start: '2026-12-01', end })).toMatchObject({ donation: 7350, combined: 9550 })
+    expect(amountInCents(' 1.01 ')).toBe(101)
+    expect(amountInCents('100.1')).toBe(10010)
+    expect(amountInCents('1.005')).toBeNull()
+    expect(amountInCents('90071992547409.92')).toBeNull()
   })
   it('applies historical cutoff and generates aggregate report data', () => {
     const report = reportModel(reporter, first, '2026-12', first, defaults, [])

@@ -1,5 +1,7 @@
 # Staff user guide
 
+**Monthly Summary** opens first. Pick a month to see attendance on the left and weekly donations on the right. Select an imported date to open its Daily Report, or choose **Record donation** to enter a collection. **More** contains the detailed summary, exports and other tools.
+
 ## Import and verify attendance
 
 1. Open **Import Data** and choose the XLSX or CSV export. You can also paste Excel rows with headers.

@@ -3,19 +3,19 @@ import { useApp } from '../context'
 import { Button, Empty, ErrorText, Field, Modal, Panel, Table } from '../components/ui'
 import { currency, dates, inRange, monday, monthEnd, monthStart, rangeLabel, shortDate, weekday } from '../lib/dates'
 import { donation, statuses, type Donation } from '../lib/model'
-import { collectionTotals, cumulativeRange, earlier } from '../lib/reporting'
+import { amountInCents, collectionTotals, cumulativeRange, earlier, isCafeDonation } from '../lib/reporting'
 
 export default function CafeDonationsPage() {
-  const { db, data, settings, reporter, latest, today, go, notify } = useApp()
-  const [month, setMonth] = useState((latest || today).slice(0, 7))
-  const [date, setDate] = useState(latest || today)
+  const { db, data, settings, reporter, date: requestedDate, latest, today, go, notify } = useApp()
+  const [month, setMonth] = useState((requestedDate || latest || today).slice(0, 7))
+  const [date, setDate] = useState(requestedDate || latest || today)
   const [form, setForm] = useState<Donation | null>(null)
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
   const range = { start: monthStart(month), end: monthEnd(month) }
   const cutoff = earlier(today, range.end)
   const periods = [
-    ['Daily', { start: date, end: date }], ['Week to date', { start: monday(date), end: date }], ['Monthly', { start: range.start, end: cutoff }], ['Cumulative', cumulativeRange(settings, today)],
+    ['Daily', { start: date, end: earlier(date, today) }], ['Week to date', { start: monday(date), end: earlier(date, today) }], ['Monthly', { start: range.start, end: cutoff }], ['Cumulative', cumulativeRange(settings, today)],
   ] as const
   const entries = data.donations.filter(row => inRange(row.date, range)).sort((a, b) => a.date.localeCompare(b.date))
   const allDays = [...dates(range)].filter(day => day <= today && (settings.workingDays.includes(weekday(day)) || entries.some(row => row.date === day)))
@@ -26,9 +26,9 @@ export default function CafeDonationsPage() {
   }
   async function save() {
     if (!form) return
-    const cents = form.status === 'Recorded' && /^\d+(\.\d{1,2})?$/.test(amount.trim()) ? Math.round(Number(amount) * 100) : null
+    const cents = form.status === 'Recorded' ? amountInCents(amount) : null
     const result = donation.safeParse({ ...form, category: form.category.trim(), cents })
-    if (!result.success || (cents !== null && !Number.isSafeInteger(cents))) { setError('Enter a collection category, valid date and an amount with up to two decimal places for recorded collections.'); return }
+    if (!result.success) { setError('Enter a collection category, valid date and an amount with up to two decimal places for recorded collections.'); return }
     try { await db.donations.put(result.data); setForm(null); notify('Collection saved.') } catch { setError('Unable to save this collection.') }
   }
   return <>
@@ -37,7 +37,7 @@ export default function CafeDonationsPage() {
       <Table headers={['Period', 'Dates', 'Distinct cafe participants', 'Attendance entries', 'Cafe donations', 'All collections', 'Untracked days']} rows={periods.map(([label, period]) => {
         const kpi = reporter.nullable(period)
         const totals = collectionTotals(data.donations, period)
-        const trackedDays = new Set(data.donations.filter(d => d.category.toLowerCase() === 'cafe donation').map(d => d.date))
+        const trackedDays = new Set(data.donations.filter(isCafeDonation).map(d => d.date))
         const untracked = new Set(data.donations.filter(d => inRange(d.date, period) && (d.status === 'Did Not Keep Track' || d.status === 'Not Yet Recorded')).map(d => d.date))
         for (const day of dates(period)) {
           if (settings.workingDays.includes(weekday(day)) && !reporter.closed(day) && !trackedDays.has(day)) untracked.add(day)

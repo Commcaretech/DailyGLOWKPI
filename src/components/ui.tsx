@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type ComponentProps } from 'react'
 import { ArrowLeft, ArrowRight, CircleAlert, Inbox, X } from 'lucide-react'
-import { metric, metrics, type KPIs } from '../lib/kpi'
+import { metric, metricCount, metrics, type KPIs } from '../lib/kpi'
 import type { Settings } from '../lib/model'
 
 export function Button({ variant = 'secondary', className = '', ...props }: ComponentProps<'button'> & { variant?: 'primary' | 'secondary' | 'danger' | 'quiet' }) {
@@ -32,8 +32,9 @@ export function Modal({ title, children, close }: { title: string; children: Rea
 }
 export function StatGrid({ kpi, display = 'Both', limit = 10, previous }: { kpi: KPIs | null; display?: Settings['display']; limit?: number; previous?: KPIs | null }) {
   return <div className={'stat-grid ' + (limit === 3 ? 'three' : '')}>{metrics.slice(0, limit).map(([key, label]) => {
-    const value = kpi ? kpi[key] : null
-    const diff = value !== null && previous ? value - previous[key] : null
+    const value = metricCount(kpi, key)
+    const baseline = metricCount(previous ?? null, key)
+    const diff = value !== null && baseline !== null ? value - baseline : null
     const rate = kpi?.rates[key as keyof KPIs['rates']]
     return <article key={key} className="stat"><span>{label}</span><strong>{metric(kpi, key, display === 'Both' ? 'Count' : display)}</strong>
       {display === 'Both' && rate !== undefined && <small>{rate === null ? 'N/A' : (rate * 100).toLocaleString('en-SG', { maximumFractionDigits: 1 }) + '% of unique seniors'}</small>}

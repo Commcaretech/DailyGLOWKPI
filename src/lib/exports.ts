@@ -1,5 +1,5 @@
 import type { Settings } from './model'
-import { metric, metrics, type KPIs, type Metric } from './kpi'
+import { hasRate, metric, metricCount, metrics, type KPIs, type Metric } from './kpi'
 import { currency, monthLabel } from './dates'
 import type { reportModel, SummaryRow } from './reporting'
 
@@ -38,16 +38,15 @@ export async function xlsx(sheets: SheetData[], name: string) {
   const blob = await writeWorkbook(pages, { fontFamily: 'Arial', fontSize: 10 }).toBlob()
   download(blob, name + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 }
-const rateKeys = new Set<Metric>(['ib', 'ob', 'male', 'minority', 'inactive'])
 export function summarySheet(rows: SummaryRow[], display: Settings['display'], keys = metrics.map(([key]) => key)): SheetData {
-  const columns = metrics.filter(([key]) => keys.includes(key)).flatMap(([key, label]) => {
-    if (!rateKeys.has(key) || display === 'Count') return [{ key, label, rate: false }]
+  const columns = metrics.filter(([key]) => keys.includes(key)).flatMap<{ key: Metric; label: string; rate: boolean }>(([key, label]) => {
+    if (!hasRate(key) || display === 'Count') return [{ key, label, rate: false }]
     const percentage = { key, label: label + ' (%)', rate: true }
     return display === 'Percentage' ? [percentage] : [{ key, label, rate: false }, percentage]
   })
   return {
     name: 'Monthly Summary', headers: ['Month', 'Week', 'Date / Total', 'Reporting status', ...columns.map(c => c.label)],
-    rows: rows.map(row => [row.month, row.week, row.date ? new Date(row.date + 'T00:00:00Z') : row.label, row.status, ...columns.map(({ key, rate }) => row.kpi ? rate ? row.kpi.rates[key as keyof KPIs['rates']] : row.kpi[key] : null)]),
+    rows: rows.map(row => [row.month, row.week, row.date ? new Date(row.date + 'T00:00:00Z') : row.label, row.status, ...columns.map(({ key, rate }) => rate && hasRate(key) ? row.kpi?.rates[key] ?? null : metricCount(row.kpi, key))]),
     rates: columns.flatMap((c, i) => c.rate ? [i + 4] : []),
   }
 }
@@ -55,7 +54,7 @@ type Report = ReturnType<typeof reportModel>
 export function reportSheets(report: Report, settings: Settings, month: string, warnings: number): SheetData[] {
   const kpiSheet = (name: string, data: KPIs | null): SheetData => ({
     name, headers: ['KPI', 'Count', 'Share of unique seniors'],
-    rows: metrics.map(([key, label]) => [label, data?.[key] ?? null, data?.rates[key as keyof KPIs['rates']] ?? null]), rates: [2],
+    rows: metrics.map(([key, label]) => [label, metricCount(data, key), hasRate(key) ? data?.rates[key] ?? null : null]), rates: [2],
   })
   return [
     { ...kpiSheet('Daily Report', report.daily), rows: [['Activity date', new Date(report.day.start + 'T00:00:00Z')], ['Reporting month', monthLabel(month)], ...kpiSheet('', report.daily).rows] },

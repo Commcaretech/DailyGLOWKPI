@@ -1,6 +1,6 @@
 import { Component, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, CalendarDays, CalendarRange, ChartNoAxesCombined, ChevronDown, ChevronsLeft, CircleCheck, ClipboardCheck, Coffee, Database, FileUp, LayoutDashboard, Menu, Moon, NotebookText, Settings2, ShieldCheck, Sun, UsersRound, X, type LucideIcon } from 'lucide-react'
+import { Activity, CalendarDays, ChevronDown, CircleCheck, Moon, ShieldCheck, Sun, X } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AppContext, type Data } from './context'
 import { Button } from './components/ui'
@@ -8,6 +8,7 @@ import DashboardPage from './pages/DashboardPage'
 import ImportPage from './pages/ImportPage'
 import DailyReportPage from './pages/DailyReportPage'
 import MonthlySummaryPage from './pages/MonthlySummaryPage'
+import MonthlyWorksheetPage from './pages/MonthlyWorksheetPage'
 import UniqueSeniorsPage from './pages/UniqueSeniorsPage'
 import AssessmentsPage from './pages/AssessmentsPage'
 import CafeDonationsPage from './pages/CafeDonationsPage'
@@ -20,21 +21,22 @@ import { makeReporter } from './lib/reporting'
 import { periodRange, periods, todaySG, type Period, type Range } from './lib/dates'
 import './styles.css'
 
-const navigation: { key: string; name: string; icon: LucideIcon; description: string }[] = [
-  { key: 'overview', name: 'Overview', icon: LayoutDashboard, description: 'Monitor participation, reporting coverage and centre operations.' },
-  { key: 'import', name: 'Import Data', icon: FileUp, description: 'Upload CaritaHub attendance, verify activity dates and review the figures before saving.' },
-  { key: 'daily', name: 'Daily Report', icon: NotebookText, description: 'Prepare and export a management report using saved attendance and collections.' },
-  { key: 'monthly', name: 'Monthly Summary', icon: CalendarRange, description: 'Review daily attendance, Monday-based subtotals and deduplicated period totals.' },
-  { key: 'seniors', name: 'Unique Seniors', icon: UsersRound, description: 'Explore deduplicated participation and review local member histories.' },
-  { key: 'assessments', name: 'Assessments', icon: ClipboardCheck, description: 'Track participation in SPPB and Tanita assessments.' },
-  { key: 'cafe', name: 'Cafe & Donations', icon: Coffee, description: 'Review Courtyard Cafe participation and record daily collections.' },
-  { key: 'quality', name: 'Data Quality', icon: ShieldCheck, description: 'Review reporting gaps, source discrepancies and historical comparisons.' },
-  { key: 'settings', name: 'Settings', icon: Settings2, description: 'Manage reporting definitions, date exceptions, backups and demo data.' },
+const navigation = [
+  { key: 'monthly', name: 'Monthly Summary', main: true },
+  { key: 'import', name: 'Import Data', main: true },
+  { key: 'daily', name: 'Daily Report', main: true },
+  { key: 'overview', name: 'Overview' },
+  { key: 'cafe', name: 'Cafe & Donations' },
+  { key: 'summary-options', name: 'Detailed Summary & Export' },
+  { key: 'seniors', name: 'Unique Seniors' },
+  { key: 'assessments', name: 'Assessments' },
+  { key: 'quality', name: 'Data Quality' },
+  { key: 'settings', name: 'Settings' },
 ]
 
 function locationState() {
   const [requested, date = ''] = window.location.hash.slice(1).split('/')
-  return { page: navigation.some(item => item.key === requested) ? requested : 'overview', date: day.safeParse(date).success ? date : '' }
+  return { page: navigation.some(item => item.key === requested) ? requested : 'monthly', date: day.safeParse(date).success ? date : '' }
 }
 const loadData = (db: GlowDB): Promise<Data> => db.transaction('r', db.tables, async () => {
   const [attendance, batches, donations, closures, rules, mappings, corrections, notes, reviews, historical, options] = await Promise.all([
@@ -57,8 +59,6 @@ function App() {
   const [route, setRoute] = useState(locationState)
   const [isDemo, setIsDemo] = useState(false)
   const [dark, setDark] = useState(() => readPref('glow-dark'))
-  const [collapsed, setCollapsed] = useState(() => readPref('glow-sidebar'))
-  const [mobile, setMobile] = useState(false)
   const [presentation, setPresentation] = useState(false)
   const [message, setMessage] = useState('')
   const [period, setPeriod] = useState<Period>('Latest available day')
@@ -68,7 +68,7 @@ function App() {
   const workspace = useLiveQuery(async () => ({ db, data: await loadData(db) }), [db])
   const data = workspace?.db === db ? workspace.data : undefined
   useEffect(() => {
-    const change = () => { setRoute(locationState()); setMobile(false); window.scrollTo(0, 0) }
+    const change = () => { setRoute(locationState()); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])
@@ -77,7 +77,6 @@ function App() {
     return () => clearInterval(interval)
   }, [])
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; writePref('glow-dark', dark) }, [dark])
-  useEffect(() => { writePref('glow-sidebar', collapsed) }, [collapsed])
   useEffect(() => {
     if (!message) return
     const timer = setTimeout(() => setMessage(''), 4600)
@@ -99,44 +98,43 @@ function App() {
   const lastImport = data?.batches.reduce((latest, batch) => batch.at > latest ? batch.at : latest, '') || ''
   const lastBackup = data?.options.find(row => row.id === 'lastBackup')?.value
   const sgDate = (timestamp: string) => timestamp ? new Date(timestamp).toLocaleDateString('en-SG', { timeZone: 'Asia/Singapore', day: 'numeric', month: 'short', year: 'numeric' }) : '—'
-  const go = (page: string, date?: string) => { window.location.hash = page + (date ? '/' + date : ''); setMobile(false) }
+  const go = (page: string, date?: string) => { window.location.hash = page + (date ? '/' + date : '') }
   const setDemo = (value: boolean) => {
     setIsDemo(value); setPeriod(value ? 'Custom date range' : 'Latest available day')
     setCustom(value ? { start: '2026-11-26', end: '2026-12-10' } : null)
-    go('overview')
+    go('monthly')
   }
   const selectPeriod = <div className="period-controls"><label className="period-select"><CalendarDays size={17}/><select aria-label="Reporting period" value={period} onChange={e => setPeriod(e.target.value as Period)}>{periods.map(p => <option key={p}>{p}</option>)}</select><ChevronDown size={14}/></label>
     {period === 'Custom date range' && <div className="range-controls"><input aria-label="Reporting from" type="date" value={range.start} onChange={e => e.target.value && setCustom({ ...range, start: e.target.value })}/><span>to</span><input aria-label="Reporting through" type="date" min={range.start} value={range.end} onChange={e => e.target.value && setCustom({ ...range, end: e.target.value })}/></div>}</div>
   const active = navigation.find(item => route.page === item.key)!
   const pages: Record<string, ReactNode> = {
     overview: <DashboardPage present={() => { setPresentation(true); void document.documentElement.requestFullscreen?.().catch(() => undefined) }}/>,
-    import: <ImportPage/>, daily: <DailyReportPage/>, monthly: <MonthlySummaryPage/>, seniors: <UniqueSeniorsPage/>,
+    import: <ImportPage/>, daily: <DailyReportPage/>, monthly: <MonthlyWorksheetPage/>, 'summary-options': <MonthlySummaryPage/>, seniors: <UniqueSeniorsPage/>,
     assessments: <AssessmentsPage/>, cafe: <CafeDonationsPage/>, quality: <DataQualityPage/>, settings: <SettingsPage/>,
   }
   if (!data) return <main className="startup" aria-live="polite"><Activity size={32}/><h1>Opening GLOW workspace</h1><p>Loading records from this browser.</p></main>
   return <AppContext.Provider value={{ db, data, settings, records, reporter, range, period, today, latest, date: route.date, demoMode: isDemo, setDemo, go, notify: setMessage, navigateReport: date => go('daily', date) }}>
     {presentation ? <main className="presentation"><div className="presentation-toolbar">{selectPeriod}<Button onClick={() => { setPresentation(false); if (document.fullscreenElement) void document.exitFullscreen() }}>Exit presentation <X size={16}/></Button></div><DashboardPage presentation present={() => undefined}/></main> :
-      <div className={'app-shell' + (collapsed ? ' collapsed' : '')}>
+      <div>
         <a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus() }}>Skip to content</a>
-        {mobile && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobile(false)}/>}
-        <aside className={'sidebar' + (mobile ? ' mobile-open' : '')}>
-          <a className="brand" href="#overview" aria-label="GLOW overview"><img src={import.meta.env.BASE_URL + 'icons/glow.svg'} alt="" width={44} height={44}/><span><strong>{settings.programme}</strong><small>{settings.organisation} @ {settings.centre}</small></span></a>
-          <div className="nav-caption">WORKSPACE</div>
-          <nav aria-label="Main navigation">{navigation.map(({ key, name, icon: Icon }, index) => <a key={key} className={route.page === key ? 'selected' : ''} data-section={index === 7 ? 'administration' : undefined} href={'#' + key} title={collapsed ? name : undefined} aria-label={name} aria-current={route.page === key ? 'page' : undefined}><Icon size={19}/><span>{name}</span></a>)}</nav>
-          <div className="sidebar-footer">
-            <div className="local-label"><Database size={17}/><span><strong>Local workspace</strong><small><i/> Device storage active</small></span></div>
-            <dl><div><dt>Last import</dt><dd>{sgDate(lastImport)}</dd></div><div><dt>Last backup</dt><dd>{typeof lastBackup === 'string' ? sgDate(lastBackup) : '—'}</dd></div></dl>
-            <Button variant="quiet" className="collapse-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}><ChevronsLeft size={18}/><span>Collapse sidebar</span></Button>
-          </div>
-        </aside>
-        <div className="workspace">
-          <header className="topbar"><div className="top-label"><Button variant="quiet" className="mobile-menu" aria-label="Open navigation" aria-expanded={mobile} onClick={() => setMobile(!mobile)}><Menu size={22}/></Button><ChartNoAxesCombined size={17}/><span>Operations & KPI Reporting</span></div><div className="actions wrap">{selectPeriod}<Button variant="quiet" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark(!dark)}>{dark ? <Sun size={19}/> : <Moon size={19}/>}</Button></div></header>
+          <header className="topbar simple-topbar">
+            <a className="simple-brand" href="#monthly"><img src={import.meta.env.BASE_URL + 'icons/glow.svg'} alt="" width={32} height={32}/><span><strong>{settings.programme}</strong><small>{settings.organisation} @ {settings.centre}</small></span></a>
+            <nav aria-label="Main navigation" className="simple-nav">{navigation.filter(item => item.main).map(({ key, name }) => <a key={key} href={'#' + key} aria-current={route.page === key ? 'page' : undefined}>{name}</a>)}</nav>
+            <div className="actions wrap">{['overview', 'seniors', 'assessments', 'quality', 'settings'].includes(route.page) && selectPeriod}
+              <details key={route.page} className="app-more" onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus() } }}>
+                <summary className="button">More <ChevronDown size={14}/></summary>
+                <div className="app-more-menu">{navigation.filter(item => !item.main).map(({ key, name }) => <a key={key} href={'#' + key} aria-current={route.page === key ? 'page' : undefined}>{name}</a>)}
+                  <Button variant="quiet" onClick={() => setDark(!dark)}>{dark ? <Sun size={16}/> : <Moon size={16}/>} {dark ? 'Light mode' : 'Dark mode'}</Button>
+                  <small>Local storage · Last import {sgDate(lastImport)} · Last backup {typeof lastBackup === 'string' ? sgDate(lastBackup) : '—'}</small>
+                </div>
+              </details>
+            </div>
+          </header>
           {isDemo && <div className="demo-banner"><strong>Demo mode</strong><span>Fictional data in a separate workspace</span><Button onClick={() => setDemo(false)}>Exit demo mode</Button></div>}
           <main id="main-content" tabIndex={-1} className={'main-content page-' + route.page}>
-            <div className="page-heading"><h1>{route.page === 'overview' ? 'Overview Dashboard' : active.name}</h1><p>{active.description}</p></div>
+            <div className="page-heading"><h1>{route.page === 'overview' ? 'Overview Dashboard' : active.name}</h1></div>
             <div className="page-content" key={String(isDemo) + route.page + route.date}>{pages[route.page]}</div>
           </main>
-        </div>
       </div>}
     {message && <div role="status" className="toast"><CircleCheck size={20}/>{message}<Button variant="quiet" aria-label="Dismiss message" onClick={() => setMessage('')}><X size={16}/></Button></div>}
   </AppContext.Provider>
