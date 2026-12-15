@@ -45,4 +45,7 @@ export function parseDonationsCsv(text: string): DonationImport {
   return { rows, errors }
 }
 
-export const donationKey = (entry: Pick<Donation, 'date' | 'category'>) => entry.date + '|' + norm(entry.category)
+/** Duplicate key for import matching. The legacy "Cafe donation" category
+ * counts as the same collection as "Donation". */
+export const donationKey = (entry: Pick<Donation, 'date' | 'category'>) =>
+  entry.date + '|' + (norm(entry.category) === 'cafe donation' ? 'donation' : norm(entry.category))
