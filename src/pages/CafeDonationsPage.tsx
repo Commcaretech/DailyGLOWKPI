@@ -3,7 +3,7 @@ import { useApp } from '../context'
 import { Button, Empty, ErrorText, Field, Modal, Panel, Table } from '../components/ui'
 import { currency, dates, inRange, monday, monthEnd, monthStart, rangeLabel, shortDate, weekday } from '../lib/dates'
 import { donation, statuses, type Donation } from '../lib/model'
-import { amountInCents, collectionTotals, cumulativeRange, earlier, isCafeDonation } from '../lib/reporting'
+import { amountInCents, collectionTotals, cumulativeRange, earlier, isDonation } from '../lib/reporting'
 
 export default function CafeDonationsPage() {
   const { db, data, settings, reporter, date: requestedDate, latest, today, go, notify } = useApp()
@@ -21,7 +21,7 @@ export default function CafeDonationsPage() {
   const allDays = [...dates(range)].filter(day => day <= today && (settings.workingDays.includes(weekday(day)) || entries.some(row => row.date === day)))
   const open = (day: string, entry?: Donation) => {
     setError('')
-    setForm(entry || { id: crypto.randomUUID(), date: day, cents: null, status: 'Recorded', notes: '', category: 'Cafe donation' })
+    setForm(entry || { id: crypto.randomUUID(), date: day, cents: null, status: 'Recorded', notes: '', category: 'Donation' })
     setAmount(entry?.cents == null ? '' : (entry.cents / 100).toFixed(2))
   }
   async function save() {
@@ -34,10 +34,10 @@ export default function CafeDonationsPage() {
   return <>
     <Panel title="Courtyard Cafe participation" aside={<Button variant="primary" onClick={() => go('import')}>Import cafe attendance</Button>}>
       <div className="form-grid"><Field label="Activity date"><input type="date" max={today} value={date} onChange={e => { if (e.target.value) { setDate(e.target.value); setMonth(e.target.value.slice(0, 7)) } }}/></Field><Field label="Donation tracking month"><input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)}/></Field></div>
-      <Table headers={['Period', 'Dates', 'Distinct cafe participants', 'Attendance entries', 'Cafe donations', 'All collections', 'Untracked days']} rows={periods.map(([label, period]) => {
+      <Table headers={['Period', 'Dates', 'Distinct cafe participants', 'Attendance entries', 'Donations', 'All collections', 'Untracked days']} rows={periods.map(([label, period]) => {
         const kpi = reporter.nullable(period)
         const totals = collectionTotals(data.donations, period)
-        const trackedDays = new Set(data.donations.filter(isCafeDonation).map(d => d.date))
+        const trackedDays = new Set(data.donations.filter(isDonation).map(d => d.date))
         const untracked = new Set(data.donations.filter(d => inRange(d.date, period) && (d.status === 'Did Not Keep Track' || d.status === 'Not Yet Recorded')).map(d => d.date))
         for (const day of dates(period)) {
           if (settings.workingDays.includes(weekday(day)) && !reporter.closed(day) && !trackedDays.has(day)) untracked.add(day)
@@ -50,18 +50,18 @@ export default function CafeDonationsPage() {
       {!allDays.length && <Empty>No elapsed working days in this month.</Empty>}
       {[...Map.groupBy(allDays, monday)].map(([week, days]) => {
         const total = collectionTotals(entries, { start: days[0], end: days.at(-1)! })
-        return <section className="week-block" key={week}><h3>Week of {shortDate(week)} <small>{currency(total.donation)} cafe donations</small></h3>
+        return <section className="week-block" key={week}><h3>Week of {shortDate(week)} <small>{currency(total.donation)} donations</small></h3>
           <Table headers={['Day', 'Date', 'Amount (SGD)', 'Collection category', 'Tracking status', 'Notes', 'Actions']} rows={days.flatMap(day => {
             const saved = entries.filter(row => row.date === day)
             const weekdayName = new Intl.DateTimeFormat('en-SG', { weekday: 'short', timeZone: 'UTC' }).format(new Date(day))
-            return saved.length ? saved.map(row => [weekdayName, shortDate(day), currency(row.cents), row.category, row.status, row.notes, <span className="actions"><Button onClick={() => open(day, row)}>Edit</Button><Button variant="quiet" onClick={() => open(day)}>Add</Button></span>]) : [[weekdayName, shortDate(day), '—', 'Cafe donation', reporter.closed(day)?.type === 'Centre Closed' || reporter.closed(day)?.type === 'Public Holiday' ? 'Centre Closed' : 'Not Yet Recorded', '', <Button onClick={() => open(day)}>Add</Button>]]
+            return saved.length ? saved.map(row => [weekdayName, shortDate(day), currency(row.cents), row.category, row.status, row.notes, <span className="actions"><Button onClick={() => open(day, row)}>Edit</Button><Button variant="quiet" onClick={() => open(day)}>Add</Button></span>]) : [[weekdayName, shortDate(day), '—', 'Donation', reporter.closed(day)?.type === 'Centre Closed' || reporter.closed(day)?.type === 'Public Holiday' ? 'Centre Closed' : 'Not Yet Recorded', '', <Button onClick={() => open(day)}>Add</Button>]]
           })}/>
         </section>
       })}
     </Panel>
     {form && <Modal title="Collection entry" close={() => setForm(null)}>
       <div className="form-grid"><Field label="Date"><input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })}/></Field>
-        <Field label="Collection category"><input list="collection-categories" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}/></Field><datalist id="collection-categories">{['Cafe donation', 'Outing deposit', 'Special collection', 'Other collection'].map(c => <option key={c}>{c}</option>)}</datalist>
+        <Field label="Collection category"><input list="collection-categories" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}/></Field><datalist id="collection-categories">{['Donation', 'Outing deposit', 'Special collection', 'Other collection'].map(c => <option key={c}>{c}</option>)}</datalist>
         <Field label="Tracking status"><select value={form.status} onChange={e => setForm({ ...form, status: e.target.value as Donation['status'] })}>{statuses.map(status => <option key={status}>{status}</option>)}</select></Field>
         <Field label="Amount (SGD)"><input inputMode="decimal" value={amount} disabled={form.status !== 'Recorded'} onChange={e => setAmount(e.target.value)} placeholder="0.00"/></Field>
       </div><Field label="Notes"><textarea rows={3} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })}/></Field>

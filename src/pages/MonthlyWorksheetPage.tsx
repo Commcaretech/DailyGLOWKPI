@@ -1,12 +1,12 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CalendarDays, Maximize, Printer, Settings2, X } from 'lucide-react'
+import { CalendarDays, Copy, Maximize, Printer, Settings2, X } from 'lucide-react'
 import { useApp } from '../context'
 import { Button, ErrorText, Field, Modal } from '../components/ui'
 import { WorksheetCustomize } from '../components/WorksheetCustomize'
 import { WorksheetNumber } from '../components/WorksheetNumber'
 import { currency, dates, monthEnd, monthLabel, monthStart, shortDate, weekday, weekNumber } from '../lib/dates'
 import { hasRate, metricCount, metrics, type KPIs, type Metric } from '../lib/kpi'
-import { collectionTotals, earlier, isCafeDonation, summaryRows } from '../lib/reporting'
+import { collectionTotals, earlier, isDonation, summaryRows } from '../lib/reporting'
 import { readWorksheetLayout, worksheetLayoutKey, type WorksheetLayout } from '../lib/worksheet-layout'
 import { saveNewCount, saveWorksheetDonation } from '../lib/worksheet-edits'
 import type { Donation } from '../lib/model'
@@ -52,10 +52,38 @@ function FitWorksheet({ children }: { children: ReactNode }) {
 
 function ScreenshotView({ close, children }: { close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
   useLayoutEffect(() => { dialog.current?.showModal() }, [])
+  async function copyImage() {
+    const sheet = dialog.current?.querySelector<HTMLElement>('.worksheet-sheet')
+    if (!sheet || busy) return
+    setBusy(true); setStatus('')
+    try {
+      const { toBlob } = await import('html-to-image')
+      const blob = await toBlob(sheet, { pixelRatio: 2, backgroundColor: '#ffffff', style: { transform: 'none', left: '0', position: 'static' } })
+      if (!blob) throw new Error('No image produced')
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+        setStatus('Image copied — paste it straight into WhatsApp or email.')
+      } catch {
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url; link.download = 'glow-monthly-worksheet.png'; link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 4000)
+        setStatus('Copy was blocked by the browser, so the image was downloaded instead.')
+      }
+    } catch {
+      setStatus('Could not create the image. Try Print instead.')
+    } finally { setBusy(false) }
+  }
   return <dialog ref={dialog} className="worksheet-screenshot" aria-label="Screenshot view" onClose={close}>
-    <Button className="worksheet-exit no-print" aria-label="Exit screenshot view" onClick={() => dialog.current?.close()}><X size={16}/></Button>
     <FitWorksheet>{children}</FitWorksheet>
+    <div className="worksheet-toolbar no-print">
+      {status && <span className="worksheet-copy-status" role="status">{status}</span>}
+      <Button variant="primary" disabled={busy} onClick={() => void copyImage()}><Copy size={16}/> {busy ? 'Copying…' : 'Copy image'}</Button>
+      <Button aria-label="Exit screenshot view" onClick={() => dialog.current?.close()}><X size={16}/> Exit</Button>
+    </div>
   </dialog>
 }
 
@@ -65,7 +93,7 @@ type DonationEditor = {
 }
 function DonationWeek({ week, days, entries, editor }: { week: number; days: string[]; entries: Donation[]; editor?: DonationEditor }) {
   const total = collectionTotals(entries, { start: days[0], end: days.at(-1)! })
-  const additional = entries.filter(entry => entry.date >= days[0] && entry.date <= days.at(-1)! && !isCafeDonation(entry))
+  const additional = entries.filter(entry => entry.date >= days[0] && entry.date <= days.at(-1)! && !isDonation(entry))
   function amount(date: string, cents: number | null, label: string, entryId?: string) {
     const display = cents === null ? '' : currency(cents)
     if (!editor || date > editor.cutoff) return display
@@ -80,7 +108,7 @@ function DonationWeek({ week, days, entries, editor }: { week: number; days: str
       <tr><th rowSpan={days.length + additional.length + 1} scope="rowgroup">{ordinals[week - 1]} week</th><th scope="col">Day</th><th scope="col">Date</th><th scope="col">Amount</th></tr>
       {days.map(date => {
         const cents = collectionTotals(entries, { start: date, end: date }).donation
-        const multiple = entries.filter(entry => entry.date === date && isCafeDonation(entry)).length > 1
+        const multiple = entries.filter(entry => entry.date === date && isDonation(entry)).length > 1
         return <tr key={date}><td>{weekdays[weekday(date)]}</td><td>{tableDate(date)}</td><td>{multiple && editor ?
           <button type="button" className="worksheet-combined" aria-label={'Edit individual donations for ' + shortDate(date)} onClick={() => editor.details(date)}>{currency(cents)}</button> :
           amount(date, cents, 'donation')}</td></tr>
@@ -119,7 +147,7 @@ export default function MonthlyWorksheetPage() {
   const overall = model.rows.find(row => row.kind === 'cumulative')?.kpi ?? null
   const period = monthLabel(month)
   const monthName = period.split(' ')[0]
-  const otherCollections = model.entries.some(entry => entry.status === 'Recorded' && entry.cents !== null && !isCafeDonation(entry))
+  const otherCollections = model.entries.some(entry => entry.status === 'Recorded' && entry.cents !== null && !isDonation(entry))
   const hasAdjustments = days.some(row => row.kpi && reporter.overrides.has(row.date!))
   const reportError = (message: string) => { if (message) notify(message) }
   const donationEditor: DonationEditor | undefined = screenshot ? undefined : {

@@ -82,7 +82,7 @@ export default function DashboardPage({ presentation = false, present }: { prese
       <Panel title="Inactive senior trend"><Trend rows={dashboard.daily} inactive/></Panel>
     </div>
     <Panel title="Assessments and cafe">
-      <div className="stat-grid">{[['SPPB', metric(kpi, 'sppb', 'Count')], ['Tanita', metric(kpi, 'tanita', 'Count')], ['Courtyard Cafe', metric(kpi, 'cafe', 'Count')], ['Recorded cafe donations', currency(donation.donation)]].map(([label, value]) => <article className="stat" key={label}><span>{label}</span><strong>{value}</strong></article>)}</div>
+      <div className="stat-grid">{[['SPPB', metric(kpi, 'sppb', 'Count')], ['Tanita', metric(kpi, 'tanita', 'Count')], ['Courtyard Cafe', metric(kpi, 'cafe', 'Count')], ['Recorded donations', currency(donation.donation)]].map(([label, value]) => <article className="stat" key={label}><span>{label}</span><strong>{value}</strong></article>)}</div>
       <p className="muted">Assessments count {settings.assessmentMethod === 'daily' ? 'summed daily uniques' : 'distinct participants'}. Cafe counts {settings.cafeMethod === 'daily' ? 'summed daily uniques' : 'distinct participants'}.</p>
     </Panel>
     {!presentation && <Panel title="Reporting status" aside={<Button onClick={() => app.go('quality')}>Review data quality <ArrowRight size={15}/></Button>}>

@@ -170,7 +170,7 @@ describe('operational reporting', () => {
   })
   it('keeps recorded zero, missing and deposits separate', () => {
     const totals = collectionTotals([
-      { id: '1', date: first, category: 'Cafe donation', cents: 0, status: 'Recorded', notes: '' },
+      { id: '1', date: first, category: 'Donation', cents: 0, status: 'Recorded', notes: '' },
       { id: '2', date: first, category: 'Outing deposit', cents: 1200, status: 'Recorded', notes: '' },
       { id: '3', date: second, category: 'Cafe donation', cents: null, status: 'Did Not Keep Track', notes: '' },
     ], all)

@@ -28,7 +28,7 @@ const navigation = [
   { key: 'import', name: 'Import Data', main: true },
   { key: 'daily', name: 'Daily Report', main: true },
   { key: 'overview', name: 'Overview' },
-  { key: 'cafe', name: 'Cafe & Donations' },
+  { key: 'cafe', name: 'Donations' },
   { key: 'summary-options', name: 'Detailed Summary & Export' },
   { key: 'seniors', name: 'Unique Seniors' },
   { key: 'assessments', name: 'Assessments' },

@@ -1,6 +1,6 @@
 import type { GlowDB } from './db'
 import { donation } from './model'
-import { amountInCents, isCafeDonation } from './reporting'
+import { amountInCents, isDonation } from './reporting'
 import { newCountPrefix, readNewCount, type NewCountField } from './new-counts'
 
 export async function saveNewCount(db: GlowDB, date: string, field: NewCountField, text: string) {
@@ -25,12 +25,12 @@ export async function saveWorksheetDonation(db: GlowDB, date: string, text: stri
   if (value && cents === null) throw new Error('Enter an amount in dollars with up to two decimal places.')
   await db.transaction('rw', db.donations, async () => {
     const entries = await db.donations.where('date').equals(date).toArray()
-    const cafeEntries = entries.filter(isCafeDonation)
-    if (!entryId && cafeEntries.length > 1) throw new Error('Use Cafe & Donations to edit the individual entries for this date.')
+    const cafeEntries = entries.filter(isDonation)
+    if (!entryId && cafeEntries.length > 1) throw new Error('Use Donations to edit the individual entries for this date.')
     const existing = entryId ? entries.find(entry => entry.id === entryId) : cafeEntries[0]
     if (entryId && !existing) throw new Error('This collection entry was removed.')
     if (cents === null && (!existing || existing.status !== 'Recorded')) return
-    const entry = existing ?? { id: crypto.randomUUID(), date, category: 'Cafe donation', notes: '' }
+    const entry = existing ?? { id: crypto.randomUUID(), date, category: 'Donation', notes: '' }
     await db.donations.put(donation.parse({ ...entry, cents, status: cents === null ? 'Not Yet Recorded' : 'Recorded' }))
   })
 }
