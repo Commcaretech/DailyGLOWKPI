@@ -4,6 +4,7 @@ import { Button, Empty, ErrorText, Field, Modal, Panel, Table } from '../compone
 import { currency, dates, inRange, monday, monthEnd, monthStart, rangeLabel, shortDate, weekday } from '../lib/dates'
 import { donation, statuses, type Donation } from '../lib/model'
 import { amountInCents, collectionTotals, cumulativeRange, earlier, isDonation } from '../lib/reporting'
+import { donationKey, parseDonationsCsv, type DonationImport } from '../lib/donation-import'
 
 export default function CafeDonationsPage() {
   const { db, data, settings, reporter, date: requestedDate, latest, today, go, notify } = useApp()
@@ -12,6 +13,35 @@ export default function CafeDonationsPage() {
   const [form, setForm] = useState<Donation | null>(null)
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
+  const [imported, setImported] = useState<DonationImport | null>(null)
+  const [replaceExisting, setReplaceExisting] = useState(false)
+  const existingKeys = new Set(data.donations.map(donationKey))
+  const duplicateCount = imported?.rows.filter(row => existingKeys.has(donationKey(row))).length ?? 0
+  const importTotal = imported?.rows.reduce((sum, row) => sum + (row.status === 'Recorded' ? row.cents ?? 0 : 0), 0) ?? 0
+  async function readImport(file: File) {
+    setError('')
+    try { setImported(parseDonationsCsv(await file.text())) }
+    catch { setImported(null); setError('Unable to read that file. Choose a CSV file.') }
+  }
+  async function saveImport() {
+    if (!imported?.rows.length) return
+    try {
+      const fresh = imported.rows.filter(row => !existingKeys.has(donationKey(row)))
+      const replaced = imported.rows.filter(row => existingKeys.has(donationKey(row)))
+      await db.transaction('rw', db.donations, async () => {
+        if (replaceExisting) {
+          const keys = new Set(replaced.map(donationKey))
+          const stale = data.donations.filter(row => keys.has(donationKey(row)))
+          await db.donations.bulkDelete(stale.map(row => row.id))
+          await db.donations.bulkAdd(imported.rows)
+        } else {
+          await db.donations.bulkAdd(fresh)
+        }
+      })
+      notify(`Imported ${replaceExisting ? imported.rows.length : fresh.length} donation entries.`)
+      setImported(null); setReplaceExisting(false)
+    } catch { setError('Unable to save the import.') }
+  }
   const range = { start: monthStart(month), end: monthEnd(month) }
   const cutoff = earlier(today, range.end)
   const periods = [
@@ -58,6 +88,24 @@ export default function CafeDonationsPage() {
           })}/>
         </section>
       })}
+    </Panel>
+    <Panel title="Import donations">
+      <p className="muted">Upload a CSV with headers <strong>date, amount, category, status, notes</strong>. Only date is required; amount is in SGD, category defaults to Donation and status defaults to Recorded. Dates can be 2026-12-15 or 15/12/2026.</p>
+      <div className="actions wrap">
+        <input type="file" accept=".csv" aria-label="Donations CSV file" onChange={e => { const file = e.target.files?.[0]; if (file) void readImport(file); e.target.value = '' }}/>
+        {imported && <Button variant="quiet" onClick={() => setImported(null)}>Clear</Button>}
+      </div>
+      {imported && <>
+        <div className="actions wrap">
+          <span className="tag">{imported.rows.length} entries</span>
+          <span className="tag">{currency(importTotal)} recorded</span>
+          {imported.rows.length > 0 && <span className="tag">{shortDate(imported.rows.map(row => row.date).sort()[0])} to {shortDate(imported.rows.map(row => row.date).sort().at(-1)!)}</span>}
+          {duplicateCount > 0 && <span className="tag">{duplicateCount} already in the dashboard</span>}
+        </div>
+        <ErrorText>{imported.errors.join(' ')}</ErrorText>
+        {duplicateCount > 0 && <label className="check"><input type="checkbox" checked={replaceExisting} onChange={e => setReplaceExisting(e.target.checked)}/> Replace the {duplicateCount} entries already saved for the same date and category (otherwise they are skipped)</label>}
+        <div className="actions"><Button variant="primary" disabled={!imported.rows.length || imported.errors.length > 0} onClick={() => void saveImport()}>Save import</Button></div>
+      </>}
     </Panel>
     {form && <Modal title="Collection entry" close={() => setForm(null)}>
       <div className="form-grid"><Field label="Date"><input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })}/></Field>
