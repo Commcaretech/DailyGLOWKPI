@@ -18,8 +18,8 @@ export function Empty({ children }: { children: ReactNode }) {
 export function ErrorText({ children }: { children: ReactNode }) {
   return children ? <p className="error" role="alert"><CircleAlert size={17}/>{children}</p> : null
 }
-export function Table({ headers, rows, styles, sticky = false }: { headers: string[]; rows: ReactNode[][]; styles?: string[]; sticky?: boolean }) {
-  return <div className={'table-scroll' + (sticky ? ' sticky' : '')} tabIndex={0} aria-label={headers.join(', ')}><table><thead><tr>{headers.map((h, i) => <th scope="col" key={i}>{h}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={i} className={styles?.[i]}>{row.map((cell, j) => <td key={j}>{cell ?? '—'}</td>)}</tr>)}</tbody></table></div>
+export function Table({ headers, rows, styles, sticky = false, className = '' }: { headers: string[]; rows: ReactNode[][]; styles?: string[]; sticky?: boolean; className?: string }) {
+  return <div className={'table-scroll' + (sticky ? ' sticky' : '') + (className ? ' ' + className : '')} tabIndex={0} aria-label={headers.join(', ')}><table><thead><tr>{headers.map((h, i) => <th scope="col" key={i}>{h}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={i} className={styles?.[i]}>{row.map((cell, j) => <td key={j}>{cell ?? '—'}</td>)}</tr>)}</tbody></table></div>
 }
 export function Paging({ count, page, setPage, size = 30 }: { count: number; page: number; setPage: (p: number) => void; size?: number }) {
   if (count <= size) return null
