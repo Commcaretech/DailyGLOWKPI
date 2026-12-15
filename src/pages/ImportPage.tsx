@@ -12,7 +12,9 @@ type Draft = { source: Source; sheet: number; index: number; map: ColumnMap; dat
 function start(source: Source, date = '', sheet = Math.max(0, source.sheets.findIndex(s => s.name.toLowerCase() === 'export'))): Draft {
   const grid = source.sheets[sheet].grid
   const index = headerIndex(grid)
-  return { source, sheet, index, map: autoMap(grid[index] ?? []), date, group: false, groupColumn: -1 }
+  const map = autoMap(grid[index] ?? [])
+  // Register Date is the activity date for CaritaHub exports: group by it automatically.
+  return { source, sheet, index, map, date, group: map.registerDate !== undefined, groupColumn: map.registerDate ?? -1 }
 }
 async function scan(file: File) {
   const data = await file.arrayBuffer()
@@ -96,11 +98,11 @@ export default function ImportPage() {
       <div className="actions wrap">{drafts.map((d, i) => <Button key={i} variant={i === active ? 'primary' : 'secondary'} onClick={() => setActive(i)}><FileSpreadsheet size={16}/>{d.source.file}</Button>)}<Button variant="quiet" onClick={() => { setDrafts(rows => rows.filter((_, i) => i !== active)); setActive(0) }}>Remove selected file</Button><Button variant="quiet" onClick={() => { setDrafts([]); setActive(0); setChoices({}); setReplacement(''); setError('') }}>Cancel import</Button></div>
       <div className="form-grid">
         <Field label="Worksheet"><select value={draft.sheet} onChange={e => update(start(draft.source, draft.date, Number(e.target.value)))}>{draft.source.sheets.map((s, i) => <option key={i} value={i}>{s.name}</option>)}</select></Field>
-        <Field label="Header row"><input type="number" min={1} max={currentGrid?.length ?? 1} value={draft.index + 1} onChange={e => { const index = Number(e.target.value) - 1; update({ index, map: autoMap(currentGrid?.[index] ?? []) }) }}/></Field>
+        <Field label="Header row"><input type="number" min={1} max={currentGrid?.length ?? 1} value={draft.index + 1} onChange={e => { const index = Number(e.target.value) - 1; const map = autoMap(currentGrid?.[index] ?? []); update({ index, map, group: map.registerDate !== undefined, groupColumn: map.registerDate ?? -1 }) }}/></Field>
         {draft.group ? <Field label="Confirmed activity date column"><select value={draft.groupColumn} onChange={e => update({ groupColumn: Number(e.target.value) })}><option value={-1}>Select date column</option>{headers.map((h, i) => <option key={i} value={i}>{h || 'Column ' + (i + 1)}</option>)}</select></Field> : <Field label="Actual activity date"><input type="date" value={draft.date} onChange={e => update({ date: e.target.value })}/></Field>}
       </div>
       <label className="check"><input type="checkbox" checked={draft.group} onChange={e => update({ group: e.target.checked })}/> I confirm an exported column contains actual activity dates. Group by that column.</label>
-      <p className="muted">Register Date detected {preview.register.length ? shortDate(preview.register[0]) + ' to ' + shortDate(preview.register.at(-1)!) : '—'}. If Register Date is the day each session ran, tick the box above and select Register Date as the confirmed activity date column.</p>
+      <p className="muted">Register Date detected {preview.register.length ? shortDate(preview.register[0]) + ' to ' + shortDate(preview.register.at(-1)!) : '—'} and used as the activity date automatically. Untick the box above only if this file needs one single activity date instead.</p>
     </Panel>}
     {draft && <Panel title="3. Review column mappings">
       <div className="form-grid">{fields.map(field => <Field key={field} label={labels[field]}><select value={draft.map[field] ?? ''} onChange={e => {

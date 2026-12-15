@@ -1,6 +1,15 @@
-.worksheet-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
-.worksheet-toolbar label { display: flex; align-items: center; gap: 7px; color: var(--green); }
-.worksheet-toolbar input { width: auto; min-width: 140px; }
+/* Monthly worksheet + simple shell chrome. Presentation only. */
+
+.worksheet-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 2px;
+}
+.worksheet-toolbar label { display: flex; align-items: center; gap: 8px; color: var(--green); font-weight: 650; font-size: .9rem; }
+.worksheet-toolbar input { width: auto; min-width: 150px; }
 .worksheet-fit { position: relative; min-width: 0; overflow: clip; }
 .worksheet-sheet {
   --worksheet-grid: #62715f;
@@ -8,29 +17,98 @@
   --worksheet-burgundy: #652a27;
   position: absolute; inset-block-start: 0; width: max-content; min-width: 1180px;
   transform-origin: top left; color: #1c231c; background: #fff;
-  padding: 9px 12px 12px; border: 1px solid #b9c5b4;
+  padding: 14px 16px 16px; border: 1px solid #b9c5b4; border-radius: 10px;
+  box-shadow: 0 2px 6px rgb(24 51 42 / .06), 0 14px 36px rgb(24 51 42 / .08);
   font: 12px/1.18 Calibri, Arial, sans-serif; font-variant-numeric: tabular-nums;
 }
 .worksheet-heading {
   display: flex; justify-content: space-between; align-items: baseline; gap: 20px;
-  padding: 2px 0 8px; color: #264936;
+  padding: 2px 0 10px; color: #264936;
 }
 .worksheet-heading h2 { font-size: 17px; letter-spacing: 0; }
 .worksheet-heading p { color: #52614e; font-size: 11px; }
 .worksheet-body { display: grid; grid-template-columns: minmax(730px, max-content) minmax(385px, max-content); align-items: start; gap: 23px; }
 .worksheet-body table { width: 100%; border-collapse: collapse; }
-.worksheet-body th,.worksheet-body td { border: 1px solid var(--worksheet-grid); padding: 1px 4px; height: 17px; vertical-align: middle; white-space: nowrap; text-align: center; }
-.worksheet-kpis thead,.worksheet-total { background: var(--worksheet-sage); }
+.worksheet-body th, .worksheet-body td { border: 1px solid var(--worksheet-grid); padding: 1px 4px; height: 17px; vertical-align: middle; white-space: nowrap; text-align: center; }
+.worksheet-kpis thead, .worksheet-total { background: var(--worksheet-sage); }
 .worksheet-kpis thead th { font-weight: 700; }
-.worksheet-kpis tr:nth-child(even) > td:not([rowspan]),.worksheet-kpis tbody tr:nth-child(even) > .worksheet-date { background-color: #f7f9f5; }
-.worksheet-kpis .worksheet-month,.worksheet-kpis .worksheet-week-number { vertical-align: top; padding-top: 2px; background: #fff; }
-.worksheet-kpis .worksheet-month,.worksheet-kpis .worksheet-date,.worksheet-kpis tfoot th { text-align: left; }
+.worksheet-kpis tr:nth-child(even) > td:not([rowspan]), .worksheet-kpis tbody tr:nth-child(even) > .worksheet-date { background-color: #f7f9f5; }
+.worksheet-kpis .worksheet-month, .worksheet-kpis .worksheet-week-number { vertical-align: top; padding-top: 2px; background: #fff; }
+.worksheet-kpis .worksheet-month, .worksheet-kpis .worksheet-date, .worksheet-kpis tfoot th { text-align: left; }
 .worksheet-date { min-width: 65px; }
 .worksheet-date button { color: #245643; }
 .worksheet-date button:hover { text-decoration: underline; }
 .worksheet-date small { margin-left: 4px; color: #586452; font-weight: 400; font-size: 10px; }
-.worksheet-kpis tr.worksheet-exception .worksheet-exception-banner,.worksheet-kpis tr.worksheet-exception .worksheet-date { background: #f1d6d2; }
+.worksheet-kpis tr.worksheet-exception .worksheet-exception-banner, .worksheet-kpis tr.worksheet-exception .worksheet-date { background: #f1d6d2; }
 .worksheet-rate { color: #374438; font-size: 10px; }
+.worksheet-kpis tr.worksheet-total td { background: var(--worksheet-sage); font-weight: 700; }
+.worksheet-percentages { background: #f1f5ed; color: #35483b; font-size: 10px; }
+.worksheet-kpis .worksheet-custom-value { min-width: 72px; max-width: 174px; text-align: left; white-space: normal; overflow-wrap: break-word; }
+.worksheet-custom-value button { display: block; width: 100%; min-height: 14px; text-align: left; }
+.worksheet-custom-value button:hover { text-decoration: underline; }
+.worksheet-add-value { color: #788775; }
+.worksheet-donations h3 { background: var(--worksheet-burgundy); color: #fff; text-align: center; font-size: 12px; letter-spacing: 0; padding: 4px 5px; border-radius: 3px 3px 0 0; }
+.worksheet-donation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; padding-top: 10px; }
+.worksheet-donation-week { margin-bottom: 11px; }
+.worksheet-donation-week th { background: var(--worksheet-burgundy); color: #fff; }
+.worksheet-donation-week th[scope="rowgroup"] { width: 25%; }
+.worksheet-donation-week td:last-child { text-align: right; }
+.worksheet-week-total td { font-weight: 700; background: #f7ebe9; }
+.worksheet-donation-total { display: grid; gap: 3px; padding: 6px 7px; border: 1px solid #b99a96; border-radius: 4px; background: #f7ebe9; }
+.worksheet-donation-total > span { display: flex; justify-content: space-between; gap: 6px; }
+dialog.worksheet-screenshot { inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 10px; overflow: hidden; border: 0; border-radius: 0; background: #edf1e9; }
+.worksheet-exit { position: absolute; z-index: 1; bottom: 10px; right: 10px; opacity: 0; }
+.worksheet-exit:hover, .worksheet-exit:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .worksheet-exit { opacity: 1; } }
+.worksheet-customize { display: grid; gap: 10px; }
+.worksheet-customize fieldset { margin: 0; }
+.worksheet-customize .actions:has(> .field) { margin-top: 10px; }
+.worksheet-column-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px 14px; }
+.worksheet-option-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 5px; }
+
+/* ------------------------------------------------------- simple topbar */
+.app-more { position: relative; }
+.app-more summary { list-style: none; }
+.app-more summary::-webkit-details-marker { display: none; }
+.app-more-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 40;
+  min-width: 232px; display: grid; gap: 2px; padding: 8px;
+  border: 1px solid var(--border); border-radius: var(--r-lg, 16px);
+  background: var(--surface); box-shadow: var(--shadow-md);
+}
+.app-more-menu a {
+  padding: 9px 12px; border-radius: var(--r-sm, 8px);
+  white-space: nowrap; color: var(--text); text-decoration: none; font-weight: 600; font-size: .92rem;
+  transition: background .15s ease;
+}
+.app-more-menu a:hover { background: var(--surface-hover); }
+.app-more-menu a[aria-current] { background: var(--sage); color: var(--tag-text); }
+.app-more-menu .button { justify-content: flex-start; margin-top: 4px; }
+.app-more-menu small {
+  padding: 9px 12px 5px; color: var(--muted); font-size: .76rem; line-height: 1.5;
+  border-top: 1px solid var(--border); margin-top: 6px;
+}
+.simple-topbar { justify-content: flex-start; gap: 22px; padding-inline: clamp(16px, 3vw, 36px); }
+.simple-topbar > .actions { margin-left: auto; }
+.simple-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+.simple-brand img { border-radius: 10px; }
+.simple-brand span { display: grid; line-height: 1.25; }
+.simple-brand strong { font-size: 1.06rem; letter-spacing: -.01em; }
+.simple-brand small { color: var(--muted); font-size: .78rem; }
+.simple-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.simple-nav a {
+  padding: 9px 16px; font-weight: 650; font-size: .93rem;
+  border-radius: 999px; color: var(--muted); text-decoration: none;
+  transition: background .15s ease, color .15s ease;
+}
+.simple-nav a:hover { background: var(--sage-soft); color: var(--text); }
+.simple-nav a[aria-current] { background: var(--green); color: #fff; box-shadow: var(--shadow-sm); }
+
+/* Monthly worksheet page stays compact so the sheet fits the screen. */
+.page-monthly.main-content { max-width: none; padding: 14px clamp(12px, 2vw, 24px) 24px; }
+.page-monthly .page-heading { margin-bottom: 10px; }
+.page-monthly h1 { font-size: 1.45rem; }
+.page-monthly .page-content { gap: 10px; }
 .worksheet-sheet input.worksheet-number {
   width: auto; min-height: 0; height: 14px; padding: 0 2px; border: 0; border-radius: 2px;
   font: inherit; line-height: 14px; color: #204f3c; background: #e9f0e6; text-align: center;
@@ -40,68 +118,22 @@
 .worksheet-sheet input.worksheet-number:focus { background: #fff; outline: 1px solid #38694c; outline-offset: 0; }
 .worksheet-sheet input.worksheet-manual { font-weight: 700; text-decoration: underline dotted; }
 .worksheet-combined { color: #204f3c; text-decoration: underline; }
-.worksheet-kpis tr.worksheet-total td { background: var(--worksheet-sage); font-weight: 700; }
-.worksheet-percentages { background: #f1f5ed; color: #35483b; font-size: 10px; }
-.worksheet-kpis .worksheet-custom-value { min-width: 72px; max-width: 174px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-.worksheet-custom-value button { display: block; width: 100%; min-height: 14px; text-align: left; }
-.worksheet-custom-value button:hover { text-decoration: underline; }
-.worksheet-add-value { color: #788775; }
-.worksheet-donations h3 { background: var(--worksheet-burgundy); color: #fff; text-align: center; font-size: 12px; letter-spacing: 0; padding: 3px 5px; }
-.worksheet-donation-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; padding-top: 10px; }
-.worksheet-donation-week { margin-bottom: 11px; }
-.worksheet-donation-week th { background: var(--worksheet-burgundy); color: #fff; }
-.worksheet-donation-week th[scope="rowgroup"] { width: 25%; }
-.worksheet-donation-week td:last-child { text-align: right; }
-.worksheet-week-total td { font-weight: 700; background: #f7ebe9; }
-.worksheet-donation-total { display: grid; gap: 3px; padding: 5px 6px; border: 1px solid #b99a96; background: #f7ebe9; }
-.worksheet-donation-total > span { display: flex; justify-content: space-between; gap: 6px; }
-dialog.worksheet-screenshot { inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 8px; overflow: hidden; border: 0; border-radius: 0; background: #edf1e9; }
-.worksheet-exit { position: absolute; z-index: 1; bottom: 8px; right: 8px; opacity: 0; }
-.worksheet-exit:hover,.worksheet-exit:focus-visible { opacity: 1; }
-@media (pointer: coarse) { .worksheet-exit { opacity: 1; } }
-.worksheet-customize { display: grid; gap: 8px; }
-.worksheet-customize fieldset { margin: 0; }
-.worksheet-customize .actions:has(> .field) { margin-top: 8px; }
-.worksheet-column-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
-.worksheet-option-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; border-top: 1px solid var(--border); margin-top: 5px; padding-top: 3px; }
-
-.app-more { position: relative; }
-.app-more summary { list-style: none; }
-.app-more summary::-webkit-details-marker { display: none; }
-.app-more-menu { position: absolute; right: 0; top: calc(100% + 5px); z-index: 25; min-width: 185px; display: grid; padding: 5px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); box-shadow: 0 5px 15px #15251c25; }
-.app-more-menu a { padding: 6px 8px; border-radius: 5px; white-space: nowrap; }
-.app-more-menu a:hover,.app-more-menu a[aria-current] { background: var(--sage); }
-.app-more-menu small { padding: 6px 8px; color: var(--muted); }
-.simple-topbar { justify-content: flex-start; gap: 18px; padding-inline: 16px; }
-.simple-topbar > .actions { margin-left: auto; }
-.simple-brand { display: flex; align-items: center; gap: 8px; }
-.simple-brand img { border-radius: 7px; }
-.simple-brand span { display: grid; line-height: 1.2; }
-.simple-brand small { color: var(--muted); }
-.simple-nav { display: flex; flex-wrap: wrap; gap: 4px; }
-.simple-nav a { padding: 7px 9px; font-weight: 650; border-radius: 6px; }
-.simple-nav a:hover,.simple-nav a[aria-current] { background: var(--sage); }
-.page-monthly.main-content { max-width: none; padding: 8px 12px 0; }
-.page-monthly .page-heading { margin-bottom: 6px; }
-.page-monthly h1 { font-size: 1.3rem; }
-.page-monthly .page-content { gap: 7px; }
 @media (max-width: 600px) {
-  .simple-topbar { flex-wrap: wrap; gap: 6px; }
+  .simple-topbar { flex-wrap: wrap; gap: 8px; }
   .simple-nav { order: 1; flex-basis: 100%; }
-  .simple-nav a { padding-inline: 6px; font-size: .87rem; }
-  .page-monthly .button { padding-inline: 8px; font-size: .82rem; }
+  .simple-nav a { padding: 8px 12px; font-size: .88rem; }
+  .page-monthly .button { padding-inline: 10px; font-size: .85rem; }
 }
 @media print {
   .worksheet-fit { height: auto !important; overflow: visible; }
-  .worksheet-sheet { position: static; width: 100%; min-width: 0; transform: none !important; border: 0; padding: 0; }
-  .worksheet-body { grid-template-columns: minmax(0,1.95fr) minmax(0,1fr); gap: 13px; }
-  .worksheet-body th,.worksheet-body td { white-space: normal; padding: 1px 3px; }
+  .worksheet-sheet { position: static; width: 100%; min-width: 0; transform: none !important; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+  .worksheet-body { grid-template-columns: minmax(0, 1.95fr) minmax(0, 1fr); gap: 13px; }
+  .worksheet-body th, .worksheet-body td { white-space: normal; padding: 1px 3px; }
   .worksheet-kpis .worksheet-custom-value { min-width: 0; }
   .worksheet-kpis thead { display: table-header-group; }
   .worksheet-kpis tfoot { display: table-row-group; }
-  .worksheet-body tr,.worksheet-donation-week { break-inside: avoid; }
+  .worksheet-body tr, .worksheet-donation-week { break-inside: avoid; }
   .worksheet-add-value { visibility: hidden; }
   .worksheet-sheet input.worksheet-number { background: transparent; color: inherit; text-decoration: none; }
   .page-monthly.main-content { padding: 0; }
 }
-
