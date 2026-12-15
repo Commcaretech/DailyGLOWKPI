@@ -71,7 +71,7 @@ export function makeReporter(rows: RecordView[], settings: Settings, closures: C
   return { keys, byDate, run, nullable, closed, state, missing, overrides }
 }
 export type Reporter = ReturnType<typeof makeReporter>
-export const isCafeDonation = (entry: Donation) => norm(entry.category) === 'cafe donation'
+export const isDonation = (entry: Donation) => ['donation', 'cafe donation'].includes(norm(entry.category))
 export function amountInCents(input: string) {
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(input.trim())
   if (!match) return null
@@ -81,7 +81,7 @@ export function amountInCents(input: string) {
 export function collectionTotals(entries: Donation[], range: Range) {
   const included = entries.filter(row => inRange(row.date, range))
   const recorded = included.filter(row => row.status === 'Recorded' && row.cents !== null)
-  const donations = recorded.filter(isCafeDonation)
+  const donations = recorded.filter(isDonation)
   return {
     donation: donations.length ? donations.reduce((sum, row) => sum + (row.cents ?? 0), 0) : null,
     combined: recorded.length ? recorded.reduce((sum, row) => sum + (row.cents ?? 0), 0) : null,

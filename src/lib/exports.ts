@@ -62,7 +62,7 @@ export function reportSheets(report: Report, settings: Settings, month: string, 
     { name: 'Programme Breakdown', headers: ['Programme', 'Attendances', 'Unique', 'IB', 'OB'], rows: (report.daily?.ranking ?? []).map(p => [p.name, p.count, p.members.size, p.ib.size, p.ob.size]) },
     kpiSheet('Weekly Summary', report.weekly),
     kpiSheet('Cumulative Summary', report.overall),
-    { name: 'Donations', headers: ['Period', 'Cafe donations (SGD)', 'All collections (SGD)', 'Untracked days'], rows: report.donations.map((d, i) => [['Daily', 'Week to date', 'Month to date', 'Cumulative'][i], d.donation === null ? null : d.donation / 100, d.combined === null ? null : d.combined / 100, d.untracked]) },
+    { name: 'Donations', headers: ['Period', 'Donations (SGD)', 'All collections (SGD)', 'Untracked days'], rows: report.donations.map((d, i) => [['Daily', 'Week to date', 'Month to date', 'Cumulative'][i], d.donation === null ? null : d.donation / 100, d.combined === null ? null : d.combined / 100, d.untracked]) },
     { name: 'Data Completeness', headers: ['Measure', 'Value'], rows: [...report.completeness.map(([key, value]) => [key, value]), ['Unresolved data warnings', warnings], ...report.missing.map(date => ['Missing upload', date])] },
   ]
 }

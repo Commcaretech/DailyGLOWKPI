@@ -92,7 +92,7 @@ export default function DailyReportPage() {
       <Panel title="Assessments" className="portrait-hide"><Table headers={['Assessment', 'Day', 'Month to date', 'Cumulative']} rows={report.comparisons.filter(r => r.key === 'sppb' || r.key === 'tanita').map(row => [row.label, ...[0, 2, 3].map(i => metric(row.values[i], row.key, 'Count'))])}/><p className="muted">{settings.assessmentMethod === 'daily' ? 'Sum of daily unique participants' : 'Distinct participants in each period'}.</p></Panel>
       <Panel title="Courtyard Cafe and donations"><Table headers={['Measure', 'Day', 'Week to date', 'Month to date']} rows={[
         ['Cafe participants', ...[report.daily, report.weekly, report.monthly].map(k => metric(k, 'cafe', 'Count'))],
-        ['Cafe donations', ...report.donations.slice(0, 3).map(d => currency(d.donation))],
+        ['Donations', ...report.donations.slice(0, 3).map(d => currency(d.donation))],
         ['All collections', ...report.donations.slice(0, 3).map(d => currency(d.combined))],
         ['Untracked days', ...report.donations.slice(0, 3).map(d => d.untracked)],
       ]}/>{report.collectionEntries.length > 0 && <Table headers={['Collection category', 'Tracking status', 'Amount']} rows={report.collectionEntries.map(entry => [entry.category, entry.status, currency(entry.cents)])}/>}<p className="muted">{settings.cafeMethod === 'daily' ? 'Sum of daily unique cafe participants' : 'Distinct cafe participants in each period'}.</p></Panel>
