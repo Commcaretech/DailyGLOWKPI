@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CalendarDays, Maximize, Printer, Settings2, X } from 'lucide-react'
+import { CalendarDays, Copy, Maximize, Printer, Settings2, X } from 'lucide-react'
 import { useApp } from '../context'
 import { Button, ErrorText, Field, Modal } from '../components/ui'
 import { WorksheetCustomize } from '../components/WorksheetCustomize'
@@ -52,10 +52,38 @@ function FitWorksheet({ children }: { children: ReactNode }) {
 
 function ScreenshotView({ close, children }: { close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
   useLayoutEffect(() => { dialog.current?.showModal() }, [])
+  async function copyImage() {
+    const sheet = dialog.current?.querySelector<HTMLElement>('.worksheet-sheet')
+    if (!sheet || busy) return
+    setBusy(true); setStatus('')
+    try {
+      const { toBlob } = await import('html-to-image')
+      const blob = await toBlob(sheet, { pixelRatio: 2, backgroundColor: '#ffffff', style: { transform: 'none', left: '0', position: 'static' } })
+      if (!blob) throw new Error('No image produced')
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+        setStatus('Image copied — paste it straight into WhatsApp or email.')
+      } catch {
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url; link.download = 'glow-monthly-worksheet.png'; link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 4000)
+        setStatus('Copy was blocked by the browser, so the image was downloaded instead.')
+      }
+    } catch {
+      setStatus('Could not create the image. Try Print instead.')
+    } finally { setBusy(false) }
+  }
   return <dialog ref={dialog} className="worksheet-screenshot" aria-label="Screenshot view" onClose={close}>
-    <Button className="worksheet-exit no-print" aria-label="Exit screenshot view" onClick={() => dialog.current?.close()}><X size={16}/></Button>
     <FitWorksheet>{children}</FitWorksheet>
+    <div className="worksheet-toolbar no-print">
+      {status && <span className="worksheet-copy-status" role="status">{status}</span>}
+      <Button variant="primary" disabled={busy} onClick={() => void copyImage()}><Copy size={16}/> {busy ? 'Copying…' : 'Copy image'}</Button>
+      <Button aria-label="Exit screenshot view" onClick={() => dialog.current?.close()}><X size={16}/> Exit</Button>
+    </div>
   </dialog>
 }
 

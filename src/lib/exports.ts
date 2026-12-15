@@ -68,7 +68,7 @@ export function reportSheets(report: Report, settings: Settings, month: string, 
 }
 export const reportLines = (title: string, report: Report, settings: Settings) => [
   title, report.day.start, '', ...metrics.map(([key, label]) => label + ': ' + metric(report.daily, key, settings.display)),
-  'Daily café donations: ' + (report.donations[0].donation === null ? 'Not recorded' : currency(report.donations[0].donation)),
+  'Daily donations: ' + (report.donations[0].donation === null ? 'Not recorded' : currency(report.donations[0].donation)),
   '', 'Month to date', ...metrics.slice(0, 3).map(([key, label]) => label + ': ' + metric(report.monthly, key, settings.display)),
   'Cumulative unique seniors: ' + metric(report.overall, 'unique', 'Count'),
   'First annual participation is based on observed AAP counts.' + (report.adjustedNewCounts ? ' This report includes manual adjustments.' : ''),
