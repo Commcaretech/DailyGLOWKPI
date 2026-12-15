@@ -14,6 +14,7 @@ export default function CafeDonationsPage() {
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
   const [imported, setImported] = useState<DonationImport | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [replaceExisting, setReplaceExisting] = useState(false)
   const existingKeys = new Set(data.donations.map(donationKey))
   const duplicateCount = imported?.rows.filter(row => existingKeys.has(donationKey(row))).length ?? 0
@@ -50,7 +51,7 @@ export default function CafeDonationsPage() {
   const entries = data.donations.filter(row => inRange(row.date, range)).sort((a, b) => a.date.localeCompare(b.date))
   const allDays = [...dates(range)].filter(day => day <= today && (settings.workingDays.includes(weekday(day)) || entries.some(row => row.date === day)))
   const open = (day: string, entry?: Donation) => {
-    setError('')
+    setError(''); setConfirmDelete(false)
     setForm(entry || { id: crypto.randomUUID(), date: day, cents: null, status: 'Recorded', notes: '', category: 'Donation' })
     setAmount(entry?.cents == null ? '' : (entry.cents / 100).toFixed(2))
   }
@@ -113,10 +114,11 @@ export default function CafeDonationsPage() {
         <Field label="Tracking status"><select value={form.status} onChange={e => setForm({ ...form, status: e.target.value as Donation['status'] })}>{statuses.map(status => <option key={status}>{status}</option>)}</select></Field>
         <Field label="Amount (SGD)"><input inputMode="decimal" value={amount} disabled={form.status !== 'Recorded'} onChange={e => setAmount(e.target.value)} placeholder="0.00"/></Field>
       </div><Field label="Notes"><textarea rows={3} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })}/></Field>
-      <ErrorText>{error}</ErrorText><div className="actions"><Button variant="primary" onClick={() => void save()}>Save collection</Button>{data.donations.some(row => row.id === form.id) && <Button variant="danger" onClick={async () => {
-        if (!window.confirm('Delete this collection entry?')) return
-        try { await db.donations.delete(form.id); setForm(null); notify('Collection deleted.') } catch { setError('Unable to delete the collection.') }
-      }}>Delete</Button>}</div>
+      <ErrorText>{error}</ErrorText><div className="actions"><Button variant="primary" onClick={() => void save()}>Save collection</Button>{data.donations.some(row => row.id === form.id) && (confirmDelete
+        ? <><Button variant="danger" onClick={async () => {
+            try { await db.donations.delete(form.id); setForm(null); setConfirmDelete(false); notify('Collection deleted.') } catch { setError('Unable to delete the collection.') }
+          }}>Confirm delete</Button><Button variant="quiet" onClick={() => setConfirmDelete(false)}>Keep entry</Button></>
+        : <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete</Button>)}</div>
     </Modal>}
   </>
 }
