@@ -93,6 +93,20 @@ describe('KPI definitions', () => {
   })
 })
 describe('operational reporting', () => {
+  it('substitutes manual New IB and New OB only in ranges containing the imported date', () => {
+    const adjusted = makeReporter(records, defaults, [], new Map([
+      [first, { newIB: 0, newOB: 1 }],
+      [second, { newOB: 2 }],
+      ['2026-12-09', { newIB: 99 }],
+    ]))
+    expect(reporter.run(all)).toMatchObject({ newIB: 1, newOB: 1 })
+    expect(adjusted.run({ start: first, end: first })).toMatchObject({ newIB: 0, newOB: 1 })
+    expect(adjusted.run({ start: second, end: second })).toMatchObject({ newIB: 0, newOB: 2 })
+    expect(adjusted.run(all)).toMatchObject({ attendances: 5, unique: 3, newIB: 0, newOB: 3 })
+    const report = reportModel(adjusted, second, '2026-12', second, defaults, [])
+    expect(report.adjustedNewCounts).toBe(true)
+    expect(report.monthly).toMatchObject({ newIB: 0, newOB: 3 })
+  })
   it('reconciles daily, monthly, overall and exported totals at the selected month boundary', () => {
     const history = effective([
       row('2026-11-30', 11),

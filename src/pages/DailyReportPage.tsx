@@ -81,7 +81,7 @@ export default function DailyReportPage() {
         {!report.daily && <p className="notice">{reporter.state(date, effectiveCutoff)}. Daily values are unavailable.</p>}
         <StatGrid kpi={report.daily} limit={3}/>
         <Table headers={['Measure', 'Daily value']} rows={report.comparisons.slice(3).map(row => [row.label, metric(row.values[0], row.key, settings.display)])}/>
-        <p className="muted">New IB and OB represent first observed annual participation.</p>
+        <p className="muted">New IB and OB represent first observed annual participation.{report.adjustedNewCounts && ' This report includes manual adjustments.'}</p>
       </Panel>
       <Panel title="Programmes conducted" className="portrait-hide"><Table headers={['Programme', 'Attendances', 'Unique participants', 'IB', 'OB']} rows={(report.daily?.ranking ?? []).map(p => [p.name, p.count, p.members.size, p.ib.size, p.ob.size])}/></Panel>
       <Panel title="Participation comparison" className="portrait-hide">

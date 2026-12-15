@@ -3,10 +3,12 @@ import { CalendarDays, Maximize, Printer, Settings2, X } from 'lucide-react'
 import { useApp } from '../context'
 import { Button, ErrorText, Field, Modal } from '../components/ui'
 import { WorksheetCustomize } from '../components/WorksheetCustomize'
+import { WorksheetNumber } from '../components/WorksheetNumber'
 import { currency, dates, monthEnd, monthLabel, monthStart, shortDate, weekday, weekNumber } from '../lib/dates'
 import { hasRate, metricCount, metrics, type KPIs, type Metric } from '../lib/kpi'
 import { collectionTotals, earlier, isCafeDonation, summaryRows } from '../lib/reporting'
 import { readWorksheetLayout, worksheetLayoutKey, type WorksheetLayout } from '../lib/worksheet-layout'
+import { saveNewCount, saveWorksheetDonation } from '../lib/worksheet-edits'
 import type { Donation } from '../lib/model'
 import './monthly-worksheet.css'
 
@@ -57,24 +59,40 @@ function ScreenshotView({ close, children }: { close: () => void; children: Reac
   </dialog>
 }
 
-function DonationWeek({ week, days, entries }: { week: number; days: string[]; entries: Donation[] }) {
+type DonationEditor = {
+  cutoff: string; save: (date: string, value: string, id?: string) => Promise<void>
+  details: (date: string) => void; reportError: (message: string) => void
+}
+function DonationWeek({ week, days, entries, editor }: { week: number; days: string[]; entries: Donation[]; editor?: DonationEditor }) {
   const total = collectionTotals(entries, { start: days[0], end: days.at(-1)! })
   const additional = entries.filter(entry => entry.date >= days[0] && entry.date <= days.at(-1)! && !isCafeDonation(entry))
+  function amount(date: string, cents: number | null, label: string, entryId?: string) {
+    const display = cents === null ? '' : currency(cents)
+    if (!editor || date > editor.cutoff) return display
+    const text = cents === null ? '' : (cents / 100).toFixed(2)
+    return <span className="worksheet-money-input">{cents !== null && <span aria-hidden="true">$</span>}
+      <WorksheetNumber decimal label={'Edit ' + label + ' for ' + shortDate(date)} text={text}
+        save={value => editor.save(date, value, entryId)} reportError={editor.reportError}/>
+    </span>
+  }
   return <table className="worksheet-donation-week" aria-label={ordinals[week - 1] + ' week collections'}>
     <tbody>
       <tr><th rowSpan={days.length + additional.length + 1} scope="rowgroup">{ordinals[week - 1]} week</th><th scope="col">Day</th><th scope="col">Date</th><th scope="col">Amount</th></tr>
       {days.map(date => {
         const cents = collectionTotals(entries, { start: date, end: date }).donation
-        return <tr key={date}><td>{weekdays[weekday(date)]}</td><td>{tableDate(date)}</td><td>{cents === null ? '' : currency(cents)}</td></tr>
+        const multiple = entries.filter(entry => entry.date === date && isCafeDonation(entry)).length > 1
+        return <tr key={date}><td>{weekdays[weekday(date)]}</td><td>{tableDate(date)}</td><td>{multiple && editor ?
+          <button type="button" className="worksheet-combined" aria-label={'Edit individual donations for ' + shortDate(date)} onClick={() => editor.details(date)}>{currency(cents)}</button> :
+          amount(date, cents, 'donation')}</td></tr>
       })}
-      {additional.map(entry => <tr key={entry.id}><td colSpan={2}>{entry.category}</td><td>{entry.status === 'Recorded' ? currency(entry.cents) : ''}</td></tr>)}
+      {additional.map(entry => <tr key={entry.id}><td colSpan={2}>{entry.category}</td><td>{amount(entry.date, entry.cents, entry.category, entry.id)}</td></tr>)}
       <tr className="worksheet-week-total"><th scope="row">Week {week} total</th><td colSpan={3}>{currency(total.combined)}</td></tr>
     </tbody>
   </table>
 }
 
 export default function MonthlyWorksheetPage() {
-  const { date, latest, today, reporter, settings, data, go, db, demoMode } = useApp()
+  const { date, latest, today, reporter, settings, data, go, db, demoMode, notify } = useApp()
   const [month, setMonth] = useState((date || latest || today).slice(0, 7))
   const [customizing, setCustomizing] = useState(false)
   const [screenshot, setScreenshot] = useState(false)
@@ -102,6 +120,12 @@ export default function MonthlyWorksheetPage() {
   const period = monthLabel(month)
   const monthName = period.split(' ')[0]
   const otherCollections = model.entries.some(entry => entry.status === 'Recorded' && entry.cents !== null && !isCafeDonation(entry))
+  const hasAdjustments = days.some(row => row.kpi && reporter.overrides.has(row.date!))
+  const reportError = (message: string) => { if (message) notify(message) }
+  const donationEditor: DonationEditor | undefined = screenshot ? undefined : {
+    cutoff: model.cutoff, save: (day, value, id) => saveWorksheetDonation(db, day, value, id),
+    details: day => go('cafe', day), reportError,
+  }
 
   async function saveLayout(draft: WorksheetLayout) {
     await db.transaction('rw', db.options, async () => {
@@ -135,7 +159,7 @@ export default function MonthlyWorksheetPage() {
 
   const sheet = <>
     <header className="worksheet-heading"><h2>{settings.programme} Monthly Summary · {period}</h2>
-      <p>{settings.centre} · Figures through {shortDate(model.cutoff)}{demoMode && ' · Demo data'}</p></header>
+      <p>{settings.centre} · Figures through {shortDate(model.cutoff)}{hasAdjustments && ' · New IB/OB adjusted'}{demoMode && ' · Demo data'}</p></header>
     <div className="worksheet-body">
       <table className="worksheet-kpis" aria-label={period + ' attendance'}>
         <thead><tr><th scope="col">Month</th><th scope="col">Week</th><th scope="col">Date</th>{columns.map(([key, label]) => <th key={key} scope="col">{titles[key] ?? label}</th>)}{layout.custom.map(column => <th key={column.id} scope="col">{column.label}</th>)}</tr></thead>
@@ -152,8 +176,16 @@ export default function MonthlyWorksheetPage() {
               {imported && !screenshot ? <button type="button" onClick={() => go('daily', day)}>{tableDate(day)}</button> : tableDate(day)}
               {!banner && (exception || row.status === 'Non-working day') && <small>{note}</small>}
             </th>
-            {banner ? <td colSpan={columns.length} className="worksheet-exception-banner">{note}</td> :
-              columns.map(([key]) => <td key={key}>{row.kpi && <Figure kpi={row.kpi} metric={key}/>}</td>)}
+            {banner ? <td colSpan={columns.length} className="worksheet-exception-banner">{note}</td> : columns.map(([key]) => {
+              if (!row.kpi) return <td key={key}/>
+              if (!screenshot && imported && (key === 'newIB' || key === 'newOB')) {
+                const value = String(row.kpi[key])
+                return <td key={key}><WorksheetNumber label={'Edit ' + (key === 'newIB' ? 'New IB' : 'New OB') + ' for ' + shortDate(day)}
+                  text={value} manual={reporter.overrides.get(day)?.[key] !== undefined}
+                  save={text => saveNewCount(db, day, key, text)} reportError={reportError}/></td>
+              }
+              return <td key={key}><Figure kpi={row.kpi} metric={key}/></td>
+            })}
             {layout.custom.map(column => <td key={column.id} className="worksheet-custom-value">
               {screenshot ? column.values[day] : <button type="button" aria-label={'Edit ' + column.label + ' for ' + shortDate(day)} onClick={() => {
                 setCellError('')
@@ -171,10 +203,10 @@ export default function MonthlyWorksheetPage() {
       <section className="worksheet-donations" aria-label="Weekly collections">
         <h3>{settings.programme} Donations ({monthName})</h3>
         <div className="worksheet-donation-grid">
-          <div>{model.weeks.slice(0, 2).map(([week, days]) => <DonationWeek key={week} week={week} days={days} entries={model.entries}/>)}
-            <p className="worksheet-donation-total"><span>Cafe donations <strong>{currency(model.totals.donation)}</strong></span>{otherCollections && <span>All collections <strong>{currency(model.totals.combined)}</strong></span>}</p>
+          <div>{model.weeks.slice(0, 2).map(([week, days]) => <DonationWeek key={week} week={week} days={days} entries={model.entries} editor={donationEditor}/>)}
+            <p className="worksheet-donation-total"><span>Total donations for this month <strong>{currency(model.totals.donation)}</strong></span>{otherCollections && <span>All collections <strong>{currency(model.totals.combined)}</strong></span>}</p>
           </div>
-          <div>{model.weeks.slice(2).map(([week, days]) => <DonationWeek key={week} week={week} days={days} entries={model.entries}/>)}</div>
+          <div>{model.weeks.slice(2).map(([week, days]) => <DonationWeek key={week} week={week} days={days} entries={model.entries} editor={donationEditor}/>)}</div>
         </div>
       </section>
     </div>

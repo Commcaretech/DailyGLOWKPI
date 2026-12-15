@@ -63,7 +63,7 @@ export default function DashboardPage({ presentation = false, present }: { prese
       </div>}
     </section>
     {!kpi && !presentation && <div className="notice onboarding"><ShieldCheck size={20}/><div><strong>{latest ? 'No records in this reporting period' : 'Start with a CaritaHub attendance export'}</strong><p>{latest ? 'Choose a period with attendance or upload the missing dates.' : 'Upload an XLSX or CSV, confirm the activity date, and review the figures before saving.'}</p></div><Button onClick={() => app.go('import')}>Open import <ArrowRight size={15}/></Button></div>}
-    <div className="section-heading"><div><h2>Programme KPIs</h2><p>New IB and OB reflect first observed annual participation.</p></div>{!presentation && <Button onClick={present}><MonitorUp size={16}/> Presentation mode</Button>}</div>
+    <div className="section-heading"><div><h2>Programme KPIs</h2><p>New IB and OB reflect first observed annual participation and saved adjustments.</p></div>{!presentation && <Button onClick={present}><MonitorUp size={16}/> Presentation mode</Button>}</div>
     <StatGrid kpi={kpi} display={settings.display} previous={dashboard.previous}/>
     <div className="dashboard-split">
       <Panel title="Participation trend" aside={<ChartNoAxesCombined size={17}/>}><Trend rows={dashboard.daily}/></Panel>

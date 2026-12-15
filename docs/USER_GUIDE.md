@@ -4,6 +4,8 @@
 
 Use **Customize** to show all calendar dates, add an individual reporting date, choose reporting columns or create a text column for entries such as event notes. Save the layout, then select a custom cell to enter text. The workspace stores the layout and custom entries with its backup. Extra dates and text columns leave attendance and donation totals unchanged.
 
+Type directly into **New IB**, **New OB** or a donation amount. Press **Enter** or leave the cell to save. Press **Escape** to cancel an edit. On imported attendance dates, clearing a New IB or New OB cell restores its calculated count. In donations, enter `0.00` for a recorded zero or clear the amount to mark it as unrecorded. To change individual entries on a date with multiple donations, select the combined amount to open **Cafe & Donations**.
+
 ## Import and verify attendance
 
 1. Open **Import Data** and choose the XLSX or CSV export. You can also paste Excel rows with headers.

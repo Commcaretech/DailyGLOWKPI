@@ -8,7 +8,7 @@
 | IB and OB | Any valid Yes in the period is IB. Otherwise any valid No is OB. Unknown means no valid status. Is Client is the default. |
 | Male and minority | Latest valid gender and known race in the selected period. Minority is any configured known canonical race other than Chinese. |
 | Inactive | Highest valid AAP count at or below threshold, initially 2. For ranges crossing years, use each member’s latest observed calendar year in the range. No valid AAP value in that year means unknown. |
-| New IB and New OB | Earliest attended qualifying programme observation of AAP = 1 with known IB/OB status for each distinct member and calendar year. Count it in the period containing that date. |
+| New IB and New OB | Earliest attended qualifying programme observation of AAP = 1 with known IB/OB status for each distinct member and calendar year. A manual adjustment substitutes the count for that date in every reporting period that includes it. |
 | Assessment and cafe | Distinct assessed or cafe participants across the period by default. Settings can use summed daily unique participants. Attendance entries are shown separately. |
 | Shares | Category count divided by every unique programme senior. A zero denominator or wholly unknown source field displays N/A. Known race coverage is shown separately. |
 

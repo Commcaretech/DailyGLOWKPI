@@ -3,6 +3,7 @@ import { z } from 'zod'
 import * as m from './model'
 import { checkRows, type ColumnMap } from './imports'
 import type { Range } from './dates'
+import { newCountPrefix } from './new-counts'
 
 export class GlowDB extends Dexie {
   attendance!: EntityTable<m.Attendance, 'id'>
@@ -80,11 +81,12 @@ export async function deleteBatch(db: GlowDB, batch: m.Batch) {
   })
 }
 export async function deleteRange(db: GlowDB, range: Range) {
-  await db.transaction('rw', db.attendance, db.batches, db.corrections, db.donations, db.notes, async () => {
+  await db.transaction('rw', [db.attendance, db.batches, db.corrections, db.donations, db.notes, db.options], async () => {
     await removeAttendance(db, db.attendance.where('date').between(range.start, range.end, true, true))
     await db.batches.where('date').between(range.start, range.end, true, true).filter(b => b.status === 'Saved').modify({ status: 'Deleted' })
     await db.donations.where('date').between(range.start, range.end, true, true).delete()
     await db.notes.where('id').between(range.start, range.end, true, true).delete()
+    await db.options.where('id').between(newCountPrefix + range.start, newCountPrefix + range.end, true, true).delete()
   })
 }
 

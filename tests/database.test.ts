@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, expect, it } from 'vitest'
 import { backupSchema, createBackup, deleteBatch, GlowDB, restoreBackup, saveImports } from '../src/lib/db'
 import { encryptBackup, readBackup } from '../src/lib/backup'
+import { saveWorksheetDonation } from '../src/lib/worksheet-edits'
 
 const date = '2026-12-07'
 const plan = (hash: string, member = 'Member A') => ({
@@ -11,6 +12,19 @@ const plan = (hash: string, member = 'Member A') => ({
 const databases: GlowDB[] = []
 const db = () => { const instance = new GlowDB('glow-test-' + crypto.randomUUID()); databases.push(instance); return instance }
 afterEach(async () => { await Promise.all(databases.splice(0).map(database => database.delete())) })
+
+it('preserves individual collections and distinguishes blank from a recorded zero', async () => {
+  const live = db()
+  await saveWorksheetDonation(live, date, '0.00')
+  const saved = (await live.donations.toArray())[0]
+  expect(saved).toMatchObject({ cents: 0, status: 'Recorded' })
+  await live.donations.update(saved.id, { notes: 'Synthetic note' })
+  await saveWorksheetDonation(live, date, '')
+  expect(await live.donations.get(saved.id)).toMatchObject({ cents: null, status: 'Not Yet Recorded', notes: 'Synthetic note' })
+  await live.donations.add({ ...saved, id: 'second', cents: 100 })
+  await expect(saveWorksheetDonation(live, date, '12.00')).rejects.toThrow('individual entries')
+  expect(await live.donations.get('second')).toMatchObject({ cents: 100, status: 'Recorded' })
+})
 
 it('blocks identical imports and requires an explicit append or replacement', async () => {
   const live = db()

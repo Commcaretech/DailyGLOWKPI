@@ -1,13 +1,23 @@
 import { dates, inRange, monday, monthEnd, monthLabel, monthStart, shift, shortDate, weekNumber, weekday, type Range } from './dates'
 import { calculate, firstObservations, metrics, norm, type KPIs, type RecordView } from './kpi'
 import type { Closure, Donation, Settings } from './model'
+import { newCountFields, type NewCountOverride } from './new-counts'
 
 export const earlier = (a: string, b: string) => a < b ? a : b
 export const cumulativeRange = (s: Settings, cutoff: string): Range => ({ start: s.cumulativeStart, end: earlier(s.cumulativeEnd, cutoff) })
-export function makeReporter(rows: RecordView[], settings: Settings, closures: Closure[]) {
+export function makeReporter(rows: RecordView[], settings: Settings, closures: Closure[], overrides: ReadonlyMap<string, NewCountOverride> = new Map()) {
   const first = firstObservations(rows, settings)
   const byDate = Map.groupBy(rows, row => row.date)
   const keys = [...byDate.keys()].sort()
+  const automatic = new Map<string, { newIB: number; newOB: number }>()
+  if (overrides.size) {
+    for (const row of first.values()) {
+      if (!overrides.has(row.date)) continue
+      const counts = automatic.get(row.date) ?? { newIB: 0, newOB: 0 }
+      counts[row.enrolled === 'IB' ? 'newIB' : 'newOB']++
+      automatic.set(row.date, counts)
+    }
+  }
   const exactClosures = new Map(closures.map(closure => [closure.date, closure]))
   const recurring = closures.filter(closure => closure.until).sort((a, b) => b.date.localeCompare(a.date))
   const closed = (date: string) => exactClosures.get(date) ?? recurring.find(c =>
@@ -29,10 +39,18 @@ export function makeReporter(rows: RecordView[], settings: Settings, closures: C
   }
   const run = (range: Range) => {
     const selected: RecordView[] = []
+    const adjustment = { newIB: 0, newOB: 0 }
     for (let i = firstIndex(range.start); i < keys.length && keys[i] <= range.end; i++) {
-      for (const row of byDate.get(keys[i])!) selected.push(row)
+      const date = keys[i]
+      for (const row of byDate.get(date)!) selected.push(row)
+      const manual = overrides.get(date)
+      if (manual) for (const key of newCountFields) {
+        if (manual[key] !== undefined) adjustment[key] += manual[key] - (automatic.get(date)?.[key] ?? 0)
+      }
     }
-    return calculate(selected, range, settings, first)
+    const kpi = calculate(selected, range, settings, first)
+    for (const key of newCountFields) kpi[key] += adjustment[key]
+    return kpi
   }
   const hasData = (range: Range) => {
     if (range.start > range.end) return false
@@ -50,7 +68,7 @@ export function makeReporter(rows: RecordView[], settings: Settings, closures: C
   }
   const nullable = (range: Range) => hasData(range) ? run(range) : null
   const missing = (range: Range, cutoff: string) => [...dates(range)].filter(date => state(date, cutoff) === 'Missing upload')
-  return { keys, byDate, run, nullable, closed, state, missing }
+  return { keys, byDate, run, nullable, closed, state, missing, overrides }
 }
 export type Reporter = ReturnType<typeof makeReporter>
 export const isCafeDonation = (entry: Donation) => norm(entry.category) === 'cafe donation'
@@ -99,6 +117,8 @@ export function reportModel(reporter: Reporter, date: string, month: string, cut
   const cumulative = cumulativeRange(settings, end)
   const periods = [day, week, monthRange, cumulative]
   const [daily, weekly, monthly, overall] = periods.map(reporter.nullable)
+  const adjustedNewCounts = [...reporter.overrides.keys()].some(day =>
+    reporter.byDate.has(day) && periods.some(period => inRange(day, period)))
   const missing = reporter.missing(monthRange, end)
   const completeness = [
     ['Dates imported', reporter.keys.filter(d => inRange(d, monthRange)).length],
@@ -107,7 +127,7 @@ export function reportModel(reporter: Reporter, date: string, month: string, cut
     ['Reporting cutoff', end],
   ] as const
   return {
-    day, week, monthRange, cumulative, daily, weekly, monthly, overall, completeness, missing,
+    day, week, monthRange, cumulative, daily, weekly, monthly, overall, adjustedNewCounts, completeness, missing,
     summary: summaryRows(reporter, { start: monthStart(month), end: monthEnd(month) }, end, settings),
     comparisons: metrics.map(([key, label]) => ({ key, label, values: [daily, weekly, monthly, overall] })),
     donations: periods.map(range => collectionTotals(donations, range)),

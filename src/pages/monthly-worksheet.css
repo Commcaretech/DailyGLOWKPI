@@ -31,6 +31,15 @@
 .worksheet-date small { margin-left: 4px; color: #586452; font-weight: 400; font-size: 10px; }
 .worksheet-kpis tr.worksheet-exception .worksheet-exception-banner,.worksheet-kpis tr.worksheet-exception .worksheet-date { background: #f1d6d2; }
 .worksheet-rate { color: #374438; font-size: 10px; }
+.worksheet-sheet input.worksheet-number {
+  width: auto; min-height: 0; height: 14px; padding: 0 2px; border: 0; border-radius: 2px;
+  font: inherit; line-height: 14px; color: #204f3c; background: #e9f0e6; text-align: center;
+}
+.worksheet-sheet input.worksheet-currency { text-align: right; }
+.worksheet-money-input { display: inline-flex; align-items: baseline; }
+.worksheet-sheet input.worksheet-number:focus { background: #fff; outline: 1px solid #38694c; outline-offset: 0; }
+.worksheet-sheet input.worksheet-manual { font-weight: 700; text-decoration: underline dotted; }
+.worksheet-combined { color: #204f3c; text-decoration: underline; }
 .worksheet-kpis tr.worksheet-total td { background: var(--worksheet-sage); font-weight: 700; }
 .worksheet-percentages { background: #f1f5ed; color: #35483b; font-size: 10px; }
 .worksheet-kpis .worksheet-custom-value { min-width: 72px; max-width: 174px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
@@ -92,6 +101,7 @@ dialog.worksheet-screenshot { inset: 0; margin: 0; width: 100%; height: 100%; ma
   .worksheet-kpis tfoot { display: table-row-group; }
   .worksheet-body tr,.worksheet-donation-week { break-inside: avoid; }
   .worksheet-add-value { visibility: hidden; }
+  .worksheet-sheet input.worksheet-number { background: transparent; color: inherit; text-decoration: none; }
   .page-monthly.main-content { padding: 0; }
 }
 

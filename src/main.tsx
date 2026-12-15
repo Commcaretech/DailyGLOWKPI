@@ -19,6 +19,7 @@ import { day, defaults, type Settings } from './lib/model'
 import { effective } from './lib/kpi'
 import { downloadShared, fetchLatest, localIsEmpty } from './lib/sync'
 import { makeReporter } from './lib/reporting'
+import { newCountOverrides } from './lib/new-counts'
 import { periodRange, periods, todaySG, type Period, type Range } from './lib/dates'
 import './styles.css'
 
@@ -106,7 +107,7 @@ function App() {
   }, [presentation])
   const settings = (data?.options.find(row => row.id === 'settings')?.value ?? defaults) as Settings
   const records = useMemo(() => effective(data?.attendance ?? [], settings, data?.rules.slice().sort((a, b) => a.match === b.match ? 0 : a.match === 'exact' ? -1 : 1), data?.mappings, data?.corrections), [data, settings])
-  const reporter = useMemo(() => makeReporter(records, settings, data?.closures ?? []), [records, settings, data?.closures])
+  const reporter = useMemo(() => makeReporter(records, settings, data?.closures ?? [], newCountOverrides(data?.options ?? [])), [records, settings, data?.closures, data?.options])
   const latest = reporter.keys.findLast(date => date <= today) ?? ''
   const range = useMemo(() => periodRange(period, today, latest, custom ?? { start: settings.year + '-01-01', end: today }), [period, today, latest, custom, settings.year])
   const lastImport = data?.batches.reduce((latest, batch) => batch.at > latest ? batch.at : latest, '') || ''
