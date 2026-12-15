@@ -100,7 +100,7 @@ export default function ImportPage() {
         {draft.group ? <Field label="Confirmed activity date column"><select value={draft.groupColumn} onChange={e => update({ groupColumn: Number(e.target.value) })}><option value={-1}>Select date column</option>{headers.map((h, i) => <option key={i} value={i}>{h || 'Column ' + (i + 1)}</option>)}</select></Field> : <Field label="Actual activity date"><input type="date" value={draft.date} onChange={e => update({ date: e.target.value })}/></Field>}
       </div>
       <label className="check"><input type="checkbox" checked={draft.group} onChange={e => update({ group: e.target.checked })}/> I confirm an exported column contains actual activity dates. Group by that column.</label>
-      <p className="muted">Register Date detected {preview.register.length ? shortDate(preview.register[0]) + ' to ' + shortDate(preview.register.at(-1)!) : '—'}. Verify the actual activity date before saving.</p>
+      <p className="muted">Register Date detected {preview.register.length ? shortDate(preview.register[0]) + ' to ' + shortDate(preview.register.at(-1)!) : '—'}. If Register Date is the day each session ran, tick the box above and select Register Date as the confirmed activity date column.</p>
     </Panel>}
     {draft && <Panel title="3. Review column mappings">
       <div className="form-grid">{fields.map(field => <Field key={field} label={labels[field]}><select value={draft.map[field] ?? ''} onChange={e => {
@@ -111,6 +111,7 @@ export default function ImportPage() {
     {preview && <Panel title="4. Validate source records">
       <div className="actions wrap"><span className="tag">{preview.total} source rows</span><span className="tag">{preview.total - preview.excluded} attended</span><span className="tag">{preview.excluded} excluded</span><span className="tag">{preview.duplicate} possible duplicates</span></div>
       <ErrorText>{preview.errors.join(' ')}</ErrorText>
+      {draft && preview.errors.some(e => e.includes('Confirm an activity date')) && draft.map.registerDate !== undefined && preview.register.length > 0 && <div className="actions wrap"><Button variant="primary" onClick={() => update({ group: true, groupColumn: draft.map.registerDate! })}>Use Register Date as the activity date</Button><span className="muted">Register Dates in this file run {shortDate(preview.register[0])} to {shortDate(preview.register.at(-1)!)}. Each row will be dated by its own Register Date.</span></div>}
       {preview.rows.length > 0 && <Table headers={['Row', 'Activity date', 'Programme', 'Member', 'Status']} rows={preview.rows.slice(0, 12).map(r => [r.row, r.date, r.values.activityName, r.values.memberId || r.values.memberName, r.values.status])}/>}
       {preview.issues.length > 0 && <details className="inset"><summary>Review validation issues ({preview.issues.length}{preview.issues.length === 200 ? '+' : ''})</summary><Table headers={['Source row', 'Issue']} rows={preview.issues.map(i => [i.row, i.message])}/></details>}
     </Panel>}
